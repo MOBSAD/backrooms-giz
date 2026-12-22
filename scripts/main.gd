@@ -3,7 +3,7 @@ extends Node3D
 @export var fusivel_scene: PackedScene
 @export var giz_scene: PackedScene
 @export var quantidade_giz: int = 2
-@export_range(8, 20, 1) var tamanho_maximo: int = 14
+@export_range(8, 40, 1) var tamanho_maximo: int = 32
 @export var lampada_scene: PackedScene
 @onready var transicao: ColorRect = $HUD/Transicao
 @onready var titulo: Label = $HUD/Transicao/Titulo
@@ -101,11 +101,16 @@ func sortear_fase() -> void:
 	tema = TEMAS[ultimo_tema]
 	layout = LAYOUTS[ultimo_layout]
 
-	var maximo := mini(7 + fase, tamanho_maximo)
-	largura = randi_range(5, maximo)
-	altura = randi_range(5, maximo)
-	# Dimensões padrão; layouts especiais sobrescrevem estes valores.
-	tamanho_celula = randf_range(4.0, 6.5)
+	# A grade cresce com a fase, mas cada dimensão é sorteada separadamente.
+	var progresso := maxf(0.0, float(fase - 1))
+	var maximo := mini(9 + int(progresso * 1.25), tamanho_maximo)
+	var minimo := mini(7 + int(progresso * 0.7), maximo)
+	largura = randi_range(minimo, maximo)
+	altura = randi_range(minimo, maximo)
+
+	# As células também podem ficar maiores nas fases avançadas.
+	var aumento_escala := minf(progresso * 0.1, 1.8)
+	tamanho_celula = randf_range(4.0 + aumento_escala, 6.5 + aumento_escala)
 	altura_parede = randf_range(2.8, 4.5)
 
 	match layout:
@@ -113,9 +118,11 @@ func sortear_fase() -> void:
 			tamanho_celula = randf_range(2.8, 3.3)
 			altura_parede = 2.5
 		"galpão": # Espaços enormes.
-			tamanho_celula = randf_range(7.0, 8.5)
+			tamanho_celula = randf_range(7.0 + aumento_escala * 0.5, 8.5 + aumento_escala * 0.5)
 			altura_parede = randf_range(5.0, 6.0)
-	quantidade_fusiveis = randi_range(2, mini(3 + fase / 2, 8))
+
+	# A quantidade de objetivos aumenta aos poucos, sem crescer indefinidamente.
+	quantidade_fusiveis = randi_range(2, mini(3 + fase / 2, 10))
 
 	for nome in ["parede", "chao", "teto"]:
 		var material := StandardMaterial3D.new()
@@ -163,21 +170,27 @@ func gerar_labirinto() -> void:
 
 
 func aplicar_layout() -> void:
+	# A progressão adiciona conexões extras gradualmente.
+	var progresso := clampf(float(fase - 1) / 15.0, 0.0, 1.0)
+	var aumento_conexoes := progresso * 0.12
 	var chance_extra := 0.08
 
 	match layout:
 		"salas":
-			chance_extra = 0.05
-			criar_salas(randi_range(3, 6))
+			chance_extra = 0.05 + aumento_conexoes * 0.5
+			var area := largura * altura
+			var quantidade_base := clampi(int(area / 45.0), 3, 12)
+			criar_salas(randi_range(quantidade_base, mini(quantidade_base + 3, 15)))
 		"salão":
-			chance_extra = 0.7
+			chance_extra = minf(0.82, 0.7 + aumento_conexoes)
 		"avenidas":
-			chance_extra = 0.03
-			criar_avenidas(randi_range(2, 4))
+			chance_extra = 0.03 + aumento_conexoes * 0.35
+			var avenidas_base := 2 + int(progresso * 2.0)
+			criar_avenidas(randi_range(avenidas_base, avenidas_base + 2))
 		"apertado":
-			chance_extra = 0.04
+			chance_extra = 0.04 + aumento_conexoes * 0.25
 		"galpão":
-			chance_extra = 0.5
+			chance_extra = minf(0.68, 0.5 + aumento_conexoes)
 
 	for celula in passagens:
 		for direcao in [Vector2i(1, 0), Vector2i(0, 1)]:
@@ -199,8 +212,12 @@ func criar_avenidas(quantidade: int) -> void:
 
 
 func criar_salas(quantidade: int) -> void:
+	var tamanho_max_sala := 3 + mini(int((fase - 1) / 5), 2)
 	for i in range(quantidade):
-		var tam := Vector2i(randi_range(2, 3), randi_range(2, 3))
+		var tam := Vector2i(
+			randi_range(2, tamanho_max_sala),
+			randi_range(2, tamanho_max_sala)
+		)
 		var canto := Vector2i(randi() % (largura - tam.x + 1), randi() % (altura - tam.y + 1))
 
 		for y in range(tam.y):
