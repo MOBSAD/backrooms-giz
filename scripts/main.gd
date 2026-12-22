@@ -9,6 +9,8 @@ extends Node3D
 @onready var transicao: ColorRect = $HUD/Transicao
 @onready var titulo: Label = $HUD/Transicao/Titulo
 
+const ARQUIVO_RECORDE := "user://recorde.cfg"
+
 const DIRECOES: Array[Vector2i] = [
 	Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)
 ]
@@ -505,7 +507,7 @@ func abrir_fase() -> void:
 	var jogador := get_tree().get_first_node_in_group("player")
 	jogador.set_physics_process(false)
 
-	titulo.text = "Fase %d\n%s" % [fase, tema["nome"]]
+	titulo.text = "Fase %d\n%s\n%s" % [fase, tema["nome"], registrar_recorde()]
 	transicao.modulate.a = 1.0
 	transicao.show()
 
@@ -551,3 +553,16 @@ func coletar_fusivel() -> void:
 
 func atualizar_contador() -> void:
 	contador.text = "Fase %d | Fusíveis: %d / %d" % [fase, fusiveis_coletados, quantidade_fusiveis]
+
+# Salva a maior fase alcançada e devolve o texto da transição
+func registrar_recorde() -> String:
+	var config := ConfigFile.new()
+	config.load(ARQUIVO_RECORDE) # na primeira vez o arquivo não existe
+	var recorde: int = config.get_value("jogo", "fase", 1)
+
+	if fase <= recorde:
+		return "Recorde: %d" % recorde
+
+	config.set_value("jogo", "fase", fase)
+	config.save(ARQUIVO_RECORDE)
+	return "Novo recorde!"
