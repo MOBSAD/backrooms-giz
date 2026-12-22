@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.5.0
+
+- Recorde local da maior fase alcançada
+
 ## 0.4.0
 
 - Apagão: as luzes caem e o labirinto muda no escuro
