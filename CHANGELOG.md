@@ -1,0 +1,15 @@
+# Mudanças
+
+## 0.3.0
+
+- Paredes em vários ângulos
+- Menu de pausa com sensibilidade e sair
+- Pacote Android renomeado (desinstale a versão anterior)
+
+## 0.2.0
+
+- Versão Android com controles de toque
+
+## 0.1.0
+
+- Primeira versão jogável
