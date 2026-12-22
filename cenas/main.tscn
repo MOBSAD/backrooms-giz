@@ -10,7 +10,7 @@
 [ext_resource type="Script" uid="uid://dxemkwhrx0di1" path="res://scripts/mudança.gd" id="7_kek77"]
 [ext_resource type="PackedScene" uid="uid://2xci5ecronlw" path="res://cenas/marca.tscn" id="9_dg77c"]
 [ext_resource type="Script" uid="uid://dkl5vxboyy77v" path="res://scripts/marcas_falsas.gd" id="9_efxa6"]
-[ext_resource type="AudioStream" uid="uid://dysau53tijllc" path="res://sons/movingstone.ogg" id="11_efxa6"]
+[ext_resource type="AudioStream" uid="uid://blorra2k73iwu" path="res://sons/movingwall.ogg" id="11_iwfo7"]
 [ext_resource type="AudioStream" uid="uid://5osuaiexhnvl" path="res://sons/collect.ogg" id="12_dg77c"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_kek77"]
@@ -117,7 +117,7 @@ trocas_base = 20
 autostart = true
 
 [node name="SomArrasto" type="AudioStreamPlayer3D" parent="Mudança" unique_id=734541792]
-stream = ExtResource("11_efxa6")
+stream = ExtResource("11_iwfo7")
 
 [node name="SomFusivel" type="AudioStreamPlayer" parent="." unique_id=1471879555]
 stream = ExtResource("12_dg77c")
