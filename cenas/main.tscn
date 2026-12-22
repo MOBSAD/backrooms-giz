@@ -103,7 +103,7 @@ label_settings = SubResource("LabelSettings_efxa6")
 [node name="MarcasFalsas" type="Node" parent="." unique_id=167741021]
 script = ExtResource("9_efxa6")
 marca_scene = ExtResource("9_dg77c")
-fase_minima = 1
+fase_minima = 3
 intervalo_min = 10.0
 intervalo_max = 20.0
 altura_marca = 1.0
