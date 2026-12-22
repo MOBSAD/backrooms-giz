@@ -21,3 +21,7 @@ func piscar(duracao: float = 3.0) -> void:
 		tempo += espera
 
 	light_energy = energia
+
+func ligar(acesa: bool) -> void:
+	visible = acesa
+	zumbido.stream_paused = not acesa # o silêncio faz parte do susto

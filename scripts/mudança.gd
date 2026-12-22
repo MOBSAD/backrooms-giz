@@ -11,6 +11,10 @@ var avisando: bool = false
 @onready var intervalo: Timer = $Intervalo
 @onready var som: AudioStreamPlayer3D = $SomArrasto
 
+@export var chance_apagao: float = 0.2
+@export var fase_minima_apagao: int = 2
+@export var duracao_apagao: float = 10.0
+@export var trocas_apagao: int = 6
 
 func _ready() -> void:
 	intervalo.one_shot = true
@@ -28,10 +32,37 @@ func _ao_acabar_intervalo() -> void:
 		avisando = true
 		get_tree().call_group("lampadas", "piscar", duracao_aviso)
 		intervalo.start(duracao_aviso)
-	else:
-		mudar()
-		agendar()
+		return
 
+	mudar()
+	if main.fase >= fase_minima_apagao and randf() < chance_apagao:
+		await apagao()
+	agendar()
+
+
+func apagao() -> void:
+	var ambiente: Environment = get_viewport().get_camera_3d().get_world_3d().environment
+	var energia := ambiente.ambient_light_energy
+
+	ambiente.ambient_light_energy = 0.03
+	get_tree().call_group("lampadas", "ligar", false)
+	main.mensagem.text = "As luzes caíram."
+
+	# "false" faz o tempo parar junto com a pausa
+	await get_tree().create_timer(duracao_apagao / 2.0, false).timeout
+
+	var mudou := false
+	for i in range(trocas_apagao):
+		if trocar_parede(get_viewport().get_camera_3d()):
+			mudou = true
+	if mudou and som.stream:
+		som.play()
+
+	await get_tree().create_timer(duracao_apagao / 2.0, false).timeout
+
+	ambiente.ambient_light_energy = energia
+	get_tree().call_group("lampadas", "ligar", true)
+	main.mensagem.text = ""
 
 func mudar() -> void:
 	var camera := get_viewport().get_camera_3d()

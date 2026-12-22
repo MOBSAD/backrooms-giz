@@ -37,7 +37,7 @@ script = ExtResource("1_1bvp3")
 fusivel_scene = ExtResource("5_lquwl")
 giz_scene = ExtResource("3_7mycd")
 quantidade_giz = 5
-tamanho_maximo = 20
+tamanho_maximo = 40
 lampada_scene = ExtResource("4_4c57u")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1582588022]
@@ -114,6 +114,9 @@ intervalo_min = 10.0
 intervalo_max = 30.0
 duracao_aviso = 5.0
 trocas_base = 20
+chance_apagao = 1.0
+duracao_apagao = 20.0
+trocas_apagao = 20
 
 [node name="Intervalo" type="Timer" parent="Mudança" unique_id=1060876049]
 autostart = true

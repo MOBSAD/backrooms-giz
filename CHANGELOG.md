@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.4.0
+
+- Apagão: as luzes caem e o labirinto muda no escuro
+
 ## 0.3.0
 
 - Paredes em vários ângulos
