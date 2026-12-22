@@ -30,7 +30,9 @@ func _ready() -> void:
 func criar_interface() -> void:
 	botao_toque = Label.new()
 	botao_toque.text = "II"
-	botao_toque.add_theme_font_size_override("font_size", 40)
+	botao_toque.add_theme_font_size_override("font_size", 56)
+	botao_toque.add_theme_color_override("font_outline_color", Color.BLACK)
+	botao_toque.add_theme_constant_override("outline_size", 10)
 	botao_toque.visible = tem_toque
 	add_child(botao_toque)
 
@@ -80,12 +82,12 @@ func aplicar_sensibilidade(valor: float) -> void:
 
 
 func area_pausa() -> Rect2:
-	return Rect2(get_viewport().get_visible_rect().size.x - 100, 10, 90, 90)
-
+	var largura_tela := get_viewport().get_visible_rect().size.x
+	# Topo central: longe das bordas arredondadas e da câmera
+	return Rect2(largura_tela / 2.0 - 60, 10, 120, 100)
 
 func _process(_delta: float) -> void:
-	botao_toque.position = area_pausa().position + Vector2(30, 15)
-
+	botao_toque.position = area_pausa().position + Vector2(45, 15)
 
 func _input(event: InputEvent) -> void:
 	var tocou_pausa: bool = (
