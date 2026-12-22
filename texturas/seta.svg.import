@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4ei5nwu0v78s"
 path.s3tc="res://.godot/imported/seta.svg-e4ad4289383d9169264c8d64a46ab18c.s3tc.ctex"
+path.etc2="res://.godot/imported/seta.svg-e4ad4289383d9169264c8d64a46ab18c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://texturas/seta.svg"
-dest_files=["res://.godot/imported/seta.svg-e4ad4289383d9169264c8d64a46ab18c.s3tc.ctex"]
+dest_files=["res://.godot/imported/seta.svg-e4ad4289383d9169264c8d64a46ab18c.s3tc.ctex", "res://.godot/imported/seta.svg-e4ad4289383d9169264c8d64a46ab18c.etc2.ctex"]
 
 [params]
 
