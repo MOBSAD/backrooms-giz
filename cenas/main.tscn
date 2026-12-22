@@ -13,6 +13,7 @@
 [ext_resource type="AudioStream" uid="uid://blorra2k73iwu" path="res://sons/movingwall.ogg" id="11_iwfo7"]
 [ext_resource type="AudioStream" uid="uid://5osuaiexhnvl" path="res://sons/collect.ogg" id="12_dg77c"]
 [ext_resource type="Script" uid="uid://kmww2005rud8" path="res://scripts/controles_mobile.gd" id="13_g6klm"]
+[ext_resource type="Script" uid="uid://dvqlr6frfhpc8" path="res://scripts/menu_pausa.gd" id="14_klgsu"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_kek77"]
 
@@ -129,3 +130,6 @@ anchors_preset = 0
 offset_right = 40.0
 offset_bottom = 40.0
 script = ExtResource("13_g6klm")
+
+[node name="MenuPausa" type="CanvasLayer" parent="." unique_id=110412407]
+script = ExtResource("14_klgsu")

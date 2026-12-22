@@ -1,0 +1,132 @@
+extends CanvasLayer
+
+const ARQUIVO := "user://config.cfg"
+
+var sensibilidade: float = 1.0 # multiplicador, vale para mouse e toque
+var sensi_base: float
+var fundo: ColorRect
+var botao_toque: Label
+var texto_sensi: Label
+var tem_toque: bool = DisplayServer.is_touchscreen_available()
+
+@onready var player: CharacterBody3D = $"../Player"
+@onready var controles: Control = get_node_or_null("../ControlesMobile")
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS # funciona com o jogo pausado
+	layer = 10
+	get_tree().quit_on_go_back = false # o "voltar" do Android abre o menu
+
+	sensi_base = player.sensibilidade_mouse
+	var config := ConfigFile.new()
+	if config.load(ARQUIVO) == OK:
+		sensibilidade = config.get_value("controles", "sensibilidade", 1.0)
+
+	criar_interface()
+	aplicar_sensibilidade(sensibilidade)
+
+
+func criar_interface() -> void:
+	botao_toque = Label.new()
+	botao_toque.text = "II"
+	botao_toque.add_theme_font_size_override("font_size", 40)
+	botao_toque.visible = tem_toque
+	add_child(botao_toque)
+
+	fundo = ColorRect.new()
+	fundo.color = Color(0, 0, 0, 0.75)
+	fundo.visible = false
+	add_child(fundo)
+	fundo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var centro := CenterContainer.new()
+	fundo.add_child(centro)
+	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var caixa := VBoxContainer.new()
+	caixa.add_theme_constant_override("separation", 20)
+	centro.add_child(caixa)
+
+	texto_sensi = Label.new()
+	texto_sensi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caixa.add_child(texto_sensi)
+
+	var barra := HSlider.new()
+	barra.min_value = 0.2
+	barra.max_value = 3.0
+	barra.step = 0.1
+	barra.value = sensibilidade
+	barra.custom_minimum_size = Vector2(320, 40)
+	barra.value_changed.connect(aplicar_sensibilidade)
+	caixa.add_child(barra)
+
+	criar_botao(caixa, "Continuar", alternar)
+	criar_botao(caixa, "Sair", get_tree().quit)
+
+
+func criar_botao(pai: Node, texto: String, acao: Callable) -> void:
+	var botao := Button.new()
+	botao.text = texto
+	botao.custom_minimum_size = Vector2(320, 60)
+	botao.pressed.connect(acao)
+	pai.add_child(botao)
+
+
+func aplicar_sensibilidade(valor: float) -> void:
+	sensibilidade = valor
+	player.sensibilidade_mouse = sensi_base * valor
+	texto_sensi.text = "Sensibilidade: %.1f" % valor
+
+
+func area_pausa() -> Rect2:
+	return Rect2(get_viewport().get_visible_rect().size.x - 100, 10, 90, 90)
+
+
+func _process(_delta: float) -> void:
+	botao_toque.position = area_pausa().position + Vector2(30, 15)
+
+
+func _input(event: InputEvent) -> void:
+	var tocou_pausa: bool = (
+		tem_toque and not get_tree().paused
+		and event is InputEventScreenTouch and event.pressed
+		and area_pausa().has_point(event.position)
+	)
+	if event.is_action_pressed("ui_cancel") or tocou_pausa:
+		get_viewport().set_input_as_handled()
+		alternar()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		alternar()
+
+
+func alternar() -> void:
+	var pausar := not get_tree().paused
+	get_tree().paused = pausar
+	fundo.visible = pausar
+	botao_toque.visible = tem_toque and not pausar
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if pausar else Input.MOUSE_MODE_CAPTURED
+
+	if tem_toque:
+		# Botões e slider precisam do toque emulando mouse
+		Input.set_deferred("emulate_mouse_from_touch", pausar)
+		if controles:
+			soltar_controles()
+			controles.visible = not pausar
+
+	if not pausar:
+		var config := ConfigFile.new()
+		config.set_value("controles", "sensibilidade", sensibilidade)
+		config.save(ARQUIVO)
+
+
+# Evita que o joystick ou a corrida fiquem presos
+func soltar_controles() -> void:
+	for dedo in controles.botoes.keys():
+		controles.soltar(dedo)
+	controles.soltar(controles.dedo_mover)
+	controles.soltar(controles.dedo_olhar)
+	controles.queue_redraw()
