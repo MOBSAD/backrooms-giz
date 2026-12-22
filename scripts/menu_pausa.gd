@@ -62,9 +62,15 @@ func criar_interface() -> void:
 	barra.custom_minimum_size = Vector2(320, 40)
 	barra.value_changed.connect(aplicar_sensibilidade)
 	caixa.add_child(barra)
+	
+
 
 	criar_botao(caixa, "Continuar", alternar)
 	criar_botao(caixa, "Sair", get_tree().quit)
+	var versao := Label.new()
+	versao.text = "v%s" % ProjectSettings.get_setting("application/config/version")
+	versao.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caixa.add_child(versao)
 
 
 func criar_botao(pai: Node, texto: String, acao: Callable) -> void:
