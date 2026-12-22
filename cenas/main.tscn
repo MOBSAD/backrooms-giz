@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://dxemkwhrx0di1" path="res://scripts/mudança.gd" id="7_kek77"]
 [ext_resource type="PackedScene" uid="uid://2xci5ecronlw" path="res://cenas/marca.tscn" id="9_dg77c"]
 [ext_resource type="Script" uid="uid://dkl5vxboyy77v" path="res://scripts/marcas_falsas.gd" id="9_efxa6"]
+[ext_resource type="AudioStream" uid="uid://dp76iv0fttrxr" path="res://sons/giz.ogg" id="10_ocpn0"]
 [ext_resource type="AudioStream" uid="uid://blorra2k73iwu" path="res://sons/movingwall.ogg" id="11_iwfo7"]
 [ext_resource type="AudioStream" uid="uid://5osuaiexhnvl" path="res://sons/collect.ogg" id="12_dg77c"]
 [ext_resource type="Script" uid="uid://kmww2005rud8" path="res://scripts/controles_mobile.gd" id="13_g6klm"]
@@ -102,11 +103,13 @@ label_settings = SubResource("LabelSettings_efxa6")
 [node name="MarcasFalsas" type="Node" parent="." unique_id=167741021]
 script = ExtResource("9_efxa6")
 marca_scene = ExtResource("9_dg77c")
-fase_minima = 3
-intervalo_min = 2.0
-intervalo_max = 2.0
-maximo_por_fase = 2
+fase_minima = 1
+intervalo_min = 10.0
+intervalo_max = 20.0
 altura_marca = 1.0
+
+[node name="SomRisco" type="AudioStreamPlayer3D" parent="MarcasFalsas" unique_id=2141512961]
+stream = ExtResource("10_ocpn0")
 
 [node name="Mudança" type="Node" parent="." unique_id=873265460]
 script = ExtResource("7_kek77")

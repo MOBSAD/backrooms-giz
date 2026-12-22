@@ -11,7 +11,7 @@ var criadas: int = 0
 var relogio: Timer
 
 @onready var main = get_parent()
-
+@onready var som: AudioStreamPlayer3D = $SomRisco
 
 func _ready() -> void:
 	relogio = Timer.new()
@@ -61,3 +61,7 @@ func criar_marca() -> void:
 	marca.rotation = Vector3(0, 0.0 if lado > 0 else PI, randi_range(0, 7) * PI / 4)
 	parede.add_child(marca)
 	criadas += 1
+
+	som.global_position = marca.global_position
+	som.pitch_scale = randf_range(0.75, 0.95) # mais grave que o seu risco
+	som.play()
