@@ -80,9 +80,14 @@ func riscar() -> void:
 	if not inventario.usar_giz():
 		return
 
+	var alvo: Node = get_collider()
+	var main := get_tree().get_first_node_in_group("main")
+	if alvo in main.paredes.values() and not main.get_node("Mudança").travada(alvo):
+		main.Estatisticas.paredes_travadas += 1
+
 	var marca: Node3D = marca_scene.instantiate()
 	marca.add_to_group("marca_jogador") # só as suas travam paredes
-	get_collider().add_child(marca)
+	alvo.add_child(marca)
 	marca.global_transform = calcular_transform()
 	var som: AudioStreamPlayer = player.get_node("SomRiscar")
 	som.pitch_scale = randf_range(0.85, 1.15) # cada risco soa diferente

@@ -1,5 +1,13 @@
 # Mudanças
 
+## 0.7.0
+
+- Piscadas forçadas: o labirinto muda de olhos fechados
+- Modificadores por fase
+- Carpetes, manchas, objetos e placas caídas
+- Estatísticas ao encerrar a run
+- Paredes riscadas voltam a ficar travadas por 2 mudanças
+
 ## 0.6.1
 
 - Ajuste na iluminação do apagão

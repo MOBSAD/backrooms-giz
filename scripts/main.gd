@@ -1,5 +1,10 @@
 extends Node3D
 
+const Modificadores := preload("res://scripts/modificadores.gd")
+const Estatisticas := preload("res://scripts/estatisticas.gd")
+const Decoracao := preload("res://scripts/decoracao.gd")
+const Piscada := preload("res://scripts/piscada.gd")
+
 @export var fusivel_scene: PackedScene
 @export var giz_scene: PackedScene
 @export var quantidade_giz: int = 2
@@ -66,6 +71,9 @@ var materiais: Dictionary = {}
 var quantidade_fusiveis: int
 var fusiveis_coletados: int = 0
 var terminou: bool = false
+var mods: Dictionary
+var piscada: CanvasLayer
+var relogio_piscada: Timer
 var paredes: Dictionary = {} # paredes internas, que podem mudar
 var vertices: Dictionary = {} # cantos da grade, deslocados para criar ângulos
 
@@ -76,6 +84,7 @@ var vertices: Dictionary = {} # cantos da grade, deslocados para criar ângulos
 func _ready() -> void:
 	randomize()
 	add_to_group("main")
+	mods = Modificadores.para_fase(fase)
 	sortear_fase()
 	gerar_labirinto()
 	aplicar_layout()
@@ -89,7 +98,32 @@ func _ready() -> void:
 	criar_fusiveis()
 	criar_giz()
 	criar_saida()
+	Decoracao.espalhar(self)
+	criar_piscada()
 	abrir_fase()
+
+
+func _process(delta: float) -> void:
+	if not terminou:
+		Estatisticas.tempo += delta
+
+
+func criar_piscada() -> void:
+	piscada = Piscada.new()
+	add_child(piscada)
+	if mods["piscada_max"] <= 0.0:
+		return
+	relogio_piscada = Timer.new()
+	relogio_piscada.one_shot = true
+	relogio_piscada.timeout.connect(_piscar_forcado)
+	add_child(relogio_piscada)
+	relogio_piscada.start(randf_range(mods["piscada_min"], mods["piscada_max"]))
+
+
+func _piscar_forcado() -> void:
+	if not terminou:
+		piscada.piscar(0.15, $"Mudança".mudar_no_escuro)
+	relogio_piscada.start(randf_range(mods["piscada_min"], mods["piscada_max"]))
 
 
 func sortear_diferente(total: int, anterior: int) -> int:
@@ -323,6 +357,10 @@ func criar_mapa() -> void:
 		criar_parede(vertices[Vector2i(0, y)], vertices[Vector2i(0, y + 1)])
 		criar_parede(vertices[Vector2i(largura, y)], vertices[Vector2i(largura, y + 1)])
 
+	var mancha := QuadMesh.new()
+	mancha.size = Vector2(0.55, 0.8)
+	mancha.material = Decoracao.material(tema["parede"].darkened(0.45))
+
 	for celula in passagens:
 		var abertas: Dictionary = passagens[celula]
 
@@ -337,11 +375,13 @@ func criar_mapa() -> void:
 		var abre_area := abertas.has(Vector2i(1, 0)) and abertas.has(Vector2i(0, 1))
 		if abre_area and randf() < 0.5:
 			var canto: Vector3 = vertices[celula + Vector2i.ONE]
-			criar_bloco(
+			var pilar := criar_bloco(
 				canto + Vector3(0, altura_parede / 2.0, 0),
 				Vector3(0.8, altura_parede, 0.8),
 				materiais["parede"]
 			)
+			if randf() < 0.6:
+				Decoracao.manchar_pilar(pilar, mancha, altura_parede)
 
 
 func criar_parede(a: Vector3, b: Vector3) -> StaticBody3D:
@@ -447,7 +487,7 @@ func criar_giz() -> void:
 	if giz_scene == null:
 		push_error("Arraste Giz.tscn para 'Giz Scene' no Inspector.")
 		return
-	espalhar(giz_scene, quantidade_giz, 0.3)
+	espalhar(giz_scene, maxi(1, roundi(quantidade_giz * mods["giz"])), 0.3)
 
 
 func criar_saida() -> void:
@@ -503,7 +543,7 @@ func abrir_fase() -> void:
 	var jogador := get_tree().get_first_node_in_group("player")
 	jogador.set_physics_process(false)
 
-	titulo.text = "Fase %d\n%s\n%s" % [fase, tema["nome"], registrar_recorde()]
+	titulo.text = "Fase %d\n%s\n%s\n%s" % [fase, tema["nome"], registrar_recorde(), mods["aviso"]]
 	transicao.modulate.a = 1.0
 	transicao.show()
 
@@ -541,6 +581,7 @@ func coletar_fusivel() -> void:
 	$SomFusivel.play()
 
 	fusiveis_coletados += 1
+	Estatisticas.fusiveis += 1
 	atualizar_contador()
 
 	if fusiveis_coletados >= quantidade_fusiveis:
@@ -562,3 +603,17 @@ func registrar_recorde() -> String:
 	config.set_value("jogo", "fase", fase)
 	config.save(ARQUIVO_RECORDE)
 	return "Novo recorde!"
+
+
+func recorde_atual() -> int:
+	var config := ConfigFile.new()
+	config.load(ARQUIVO_RECORDE)
+	return config.get_value("jogo", "fase", 1)
+
+
+func nova_run() -> void:
+	fase = 1
+	Estatisticas.zerar()
+	preload("res://scripts/inventario.gd").giz = 0
+	get_tree().paused = false
+	get_tree().reload_current_scene()

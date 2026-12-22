@@ -7,6 +7,9 @@ var sensi_base: float
 var fundo: ColorRect
 var botao_toque: Label
 var texto_sensi: Label
+var caixa_opcoes: VBoxContainer
+var caixa_fim: VBoxContainer
+var texto_fim: Label
 var tem_toque: bool = DisplayServer.is_touchscreen_available()
 
 @onready var player: CharacterBody3D = $"../Player"
@@ -66,11 +69,30 @@ func criar_interface() -> void:
 
 
 	criar_botao(caixa, "Continuar", alternar)
+	criar_botao(caixa, "Encerrar run", encerrar_run)
 	criar_botao(caixa, "Sair", get_tree().quit)
 	var versao := Label.new()
 	versao.text = "v%s" % ProjectSettings.get_setting("application/config/version")
 	versao.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caixa.add_child(versao)
+
+	caixa_opcoes = caixa
+	caixa_fim = VBoxContainer.new()
+	caixa_fim.add_theme_constant_override("separation", 20)
+	caixa_fim.visible = false
+	centro.add_child(caixa_fim)
+	texto_fim = Label.new()
+	texto_fim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caixa_fim.add_child(texto_fim)
+	criar_botao(caixa_fim, "Nova run", func(): get_parent().nova_run())
+	criar_botao(caixa_fim, "Sair", get_tree().quit)
+
+
+func encerrar_run() -> void:
+	var main := get_parent()
+	texto_fim.text = main.Estatisticas.resumo(main.fase, main.recorde_atual())
+	caixa_opcoes.hide()
+	caixa_fim.show()
 
 
 func criar_botao(pai: Node, texto: String, acao: Callable) -> void:
@@ -112,6 +134,8 @@ func _notification(what: int) -> void:
 
 
 func alternar() -> void:
+	if caixa_fim.visible:
+		return
 	var pausar := not get_tree().paused
 	get_tree().paused = pausar
 	fundo.visible = pausar

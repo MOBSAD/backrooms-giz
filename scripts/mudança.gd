@@ -24,7 +24,8 @@ func _ready() -> void:
 
 func agendar() -> void:
 	avisando = false
-	intervalo.start(randf_range(intervalo_min, intervalo_max))
+	var fator: float = main.Modificadores.para_fase(main.fase)["intervalo"]
+	intervalo.start(randf_range(intervalo_min, intervalo_max) * fator)
 
 
 func _ao_acabar_intervalo() -> void:
@@ -35,7 +36,7 @@ func _ao_acabar_intervalo() -> void:
 		return
 
 	mudar()
-	if main.fase >= fase_minima_apagao and randf() < chance_apagao:
+	if main.fase >= fase_minima_apagao and randf() < chance_apagao + main.mods["chance_apagao"]:
 		await apagao()
 	agendar()
 
@@ -53,6 +54,7 @@ func apagao() -> void:
 	# "false" faz o tempo parar junto com a pausa
 	await get_tree().create_timer(duracao_apagao / 2.0, false).timeout
 
+	envelhecer_marcas()
 	var mudou := false
 	for i in range(trocas_apagao):
 		if trocar_parede(get_viewport().get_camera_3d()):
@@ -67,7 +69,27 @@ func apagao() -> void:
 	get_tree().call_group("lampadas", "ligar", true)
 	main.mensagem.text = ""
 
+# Cada mudança "gasta" um pouco do giz
+func envelhecer_marcas() -> void:
+	for marca in get_tree().get_nodes_in_group("marca_jogador"):
+		marca.set_meta("mudancas", marca.get_meta("mudancas", 0) + 1)
+
+
+func travada(bloco: Node) -> bool:
+	for filho in bloco.get_children():
+		if filho.is_in_group("marca_jogador") and filho.get_meta("mudancas", 0) <= 2:
+			return true
+	return false
+
+
+# Chamada com os olhos fechados: até paredes na frente podem mudar
+func mudar_no_escuro() -> void:
+	if trocar_parede(get_viewport().get_camera_3d(), true) and som.stream:
+		som.play()
+
+
 func mudar() -> void:
+	envelhecer_marcas()
 	var camera := get_viewport().get_camera_3d()
 	var mudou := false
 
@@ -81,9 +103,9 @@ func mudar() -> void:
 
 
 # Abre uma parede e a leva para outra passagem
-func trocar_parede(camera: Camera3D) -> bool:
+func trocar_parede(camera: Camera3D, no_escuro: bool = false) -> bool:
 	var fechadas: Array = main.paredes.keys().filter(
-		func(c): return not visivel(camera, c)
+		func(c): return not visivel(camera, c, no_escuro) and not travada(main.paredes[c])
 	)
 	if fechadas.is_empty():
 		return false
@@ -95,7 +117,7 @@ func trocar_parede(camera: Camera3D) -> bool:
 	candidatas.shuffle()
 
 	for nova in candidatas:
-		if nova == antiga or visivel(camera, nova):
+		if nova == antiga or visivel(camera, nova, no_escuro):
 			continue
 
 		ligar(nova, false)
@@ -152,10 +174,13 @@ func tudo_alcancavel() -> bool:
 	return visitadas.size() == main.passagens.size()
 
 
-func visivel(camera: Camera3D, chave: Vector3i) -> bool:
+func visivel(camera: Camera3D, chave: Vector3i, no_escuro: bool = false) -> bool:
 	var centro: Vector3 = main.posicao_parede(chave)
 	if camera.global_position.distance_to(centro) < main.tamanho_celula * 1.2:
 		return true
+
+	if no_escuro: # só protege as paredes coladas no jogador
+		return false
 
 	# Testa o meio e as duas pontas da parede, já no ângulo certo
 	var lados: Array = main.pontas(chave)

@@ -17,6 +17,21 @@ if ! grep -qF "config/version=\"$versao\"" project.godot; then
 	exit 1
 fi
 
+# Versão do Android
+if ! grep -qF "version/name=\"$versao\"" export_presets.cfg; then
+	echo "Atualize version/name no export_presets.cfg para $versao." >&2
+	exit 1
+fi
+codigo() { grep -m1 '^version/code=' | cut -d= -f2; }
+git fetch --tags --quiet
+anterior="$(git tag --sort=-v:refname | head -n1)"
+if [ -n "$anterior" ]; then
+	if [ "$(codigo < export_presets.cfg)" -le "$(git show "$anterior:export_presets.cfg" | codigo)" ]; then
+		echo "Aumente version/code (precisa ser maior que o da $anterior)." >&2
+		exit 1
+	fi
+fi
+
 # Apaga os antigos para nunca publicar um build velho
 mkdir -p build
 rm -f build/jogo.x86_64 build/jogo.exe build/jogo.apk build/*.zip

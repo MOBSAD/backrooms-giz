@@ -22,11 +22,12 @@ func _ready() -> void:
 
 
 func agendar() -> void:
-	relogio.start(randf_range(intervalo_min, intervalo_max))
+	var fator: float = main.Modificadores.para_fase(main.fase)["intervalo_marcas"]
+	relogio.start(randf_range(intervalo_min, intervalo_max) * fator)
 
 
 func _ao_disparar() -> void:
-	if main.fase >= fase_minima and criadas < maximo_por_fase:
+	if main.fase >= fase_minima and criadas < maximo_por_fase + main.mods["marcas"]:
 		criar_marca()
 	agendar()
 
