@@ -1,0 +1,48 @@
+[gd_scene format=3 uid="uid://djq2781rdyser"]
+
+[ext_resource type="Script" uid="uid://c8740ormqeck5" path="res://scripts/riscador.gd" id="1_ogt8j"]
+[ext_resource type="PackedScene" uid="uid://2xci5ecronlw" path="res://cenas/marca.tscn" id="2_rijvs"]
+[ext_resource type="AudioStream" uid="uid://cb3waicpc02ki" path="res://sons/walk.ogg" id="3_mp0j6"]
+[ext_resource type="Script" uid="uid://cutudk5qxisv7" path="res://scripts/passos.gd" id="4_8bq56"]
+[ext_resource type="AudioStream" uid="uid://14tti2viucs5" path="res://sons/exhalation.ogg" id="5_tckef"]
+[ext_resource type="Script" uid="uid://d1ag3niit2bog" path="res://scripts/inventario.gd" id="6_ym2kn"]
+[ext_resource type="AudioStream" uid="uid://5osuaiexhnvl" path="res://sons/collect.ogg" id="7_vtxll"]
+[ext_resource type="AudioStream" uid="uid://dp76iv0fttrxr" path="res://sons/giz.ogg" id="8_s1iqd"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_lsy56"]
+
+[node name="Player" type="CharacterBody3D" unique_id=550068195 groups=["player"]]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1341344786]
+shape = SubResource("CapsuleShape3D_lsy56")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1697345666]
+
+[node name="RayCast3D" type="RayCast3D" parent="Camera3D" unique_id=1271875134]
+target_position = Vector3(0, 0, -3)
+script = ExtResource("1_ogt8j")
+marca_scene = ExtResource("2_rijvs")
+
+[node name="Passos" type="AudioStreamPlayer" parent="." unique_id=1691109322]
+stream = ExtResource("3_mp0j6")
+script = ExtResource("4_8bq56")
+
+[node name="Ofegar" type="AudioStreamPlayer" parent="." unique_id=2133694780]
+stream = ExtResource("5_tckef")
+
+[node name="Inventario" type="Node" parent="." unique_id=1218984943]
+script = ExtResource("6_ym2kn")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="Inventario" unique_id=1328036272]
+
+[node name="Label" type="Label" parent="Inventario/CanvasLayer" unique_id=352531168]
+offset_right = 40.0
+offset_bottom = 23.0
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SomGiz" type="AudioStreamPlayer" parent="Inventario" unique_id=1099811508]
+stream = ExtResource("7_vtxll")
+
+[node name="SomRiscar" type="AudioStreamPlayer" parent="." unique_id=850786866]
+stream = ExtResource("8_s1iqd")

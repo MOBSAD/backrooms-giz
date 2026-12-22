@@ -1,17 +1,17 @@
 [gd_scene format=3 uid="uid://84l7jcg6di1h"]
 
-[ext_resource type="PackedScene" uid="uid://djq2781rdyser" path="res://player.tscn" id="1_0xm2m"]
+[ext_resource type="PackedScene" uid="uid://djq2781rdyser" path="res://cenas/player.tscn" id="1_0xm2m"]
 [ext_resource type="Script" uid="uid://ccfpwn5c4mrmo" path="res://scripts/main.gd" id="1_1bvp3"]
 [ext_resource type="Script" uid="uid://d2767bypl2i7" path="res://scripts/floor.gd" id="1_h2yge"]
 [ext_resource type="Script" uid="uid://c3qgrfxkufrvj" path="res://scripts/player.gd" id="2_h2yge"]
-[ext_resource type="PackedScene" uid="uid://c2aw5wsg2chrt" path="res://giz.tscn" id="3_7mycd"]
-[ext_resource type="PackedScene" uid="uid://d0ba4vygnhs6a" path="res://lampada.tscn" id="4_4c57u"]
-[ext_resource type="PackedScene" uid="uid://dfofckdhtu7tb" path="res://fusivel.tscn" id="5_lquwl"]
+[ext_resource type="PackedScene" uid="uid://c2aw5wsg2chrt" path="res://cenas/giz.tscn" id="3_7mycd"]
+[ext_resource type="PackedScene" uid="uid://d0ba4vygnhs6a" path="res://cenas/lampada.tscn" id="4_4c57u"]
+[ext_resource type="PackedScene" uid="uid://dfofckdhtu7tb" path="res://cenas/fusivel.tscn" id="5_lquwl"]
 [ext_resource type="Script" uid="uid://dxemkwhrx0di1" path="res://scripts/mudança.gd" id="7_kek77"]
-[ext_resource type="PackedScene" uid="uid://2xci5ecronlw" path="res://marca.tscn" id="9_dg77c"]
+[ext_resource type="PackedScene" uid="uid://2xci5ecronlw" path="res://cenas/marca.tscn" id="9_dg77c"]
 [ext_resource type="Script" uid="uid://dkl5vxboyy77v" path="res://scripts/marcas_falsas.gd" id="9_efxa6"]
 [ext_resource type="AudioStream" uid="uid://dysau53tijllc" path="res://sons/movingstone.ogg" id="11_efxa6"]
-[ext_resource type="AudioStream" uid="uid://5osuaiexhnvl" path="res://sons/a-medium-sized-ball-was-placed-on-the-bottom-of-the-snowman-we-collect-a-snowman.ogg" id="12_dg77c"]
+[ext_resource type="AudioStream" uid="uid://5osuaiexhnvl" path="res://sons/collect.ogg" id="12_dg77c"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_kek77"]
 

@@ -1,12 +1,12 @@
 [gd_scene format=3 uid="uid://2xci5ecronlw"]
 
-[ext_resource type="Texture2D" uid="uid://b4ei5nwu0v78s" path="res://seta.svg" id="1_e8tu4"]
+[ext_resource type="Texture2D" uid="uid://b4ei5nwu0v78s" path="res://texturas/seta.svg" id="1_li2mc"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e8tu4"]
 transparency = 2
 alpha_scissor_threshold = 0.5
 alpha_antialiasing_mode = 0
-albedo_texture = ExtResource("1_e8tu4")
+albedo_texture = ExtResource("1_li2mc")
 
 [sub_resource type="QuadMesh" id="QuadMesh_7fo5o"]
 material = SubResource("StandardMaterial3D_e8tu4")
