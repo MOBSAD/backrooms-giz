@@ -12,6 +12,7 @@
 [ext_resource type="Script" uid="uid://dkl5vxboyy77v" path="res://scripts/marcas_falsas.gd" id="9_efxa6"]
 [ext_resource type="AudioStream" uid="uid://blorra2k73iwu" path="res://sons/movingwall.ogg" id="11_iwfo7"]
 [ext_resource type="AudioStream" uid="uid://5osuaiexhnvl" path="res://sons/collect.ogg" id="12_dg77c"]
+[ext_resource type="Script" uid="uid://kmww2005rud8" path="res://scripts/controles_mobile.gd" id="13_g6klm"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_kek77"]
 
@@ -121,3 +122,10 @@ stream = ExtResource("11_iwfo7")
 
 [node name="SomFusivel" type="AudioStreamPlayer" parent="." unique_id=1471879555]
 stream = ExtResource("12_dg77c")
+
+[node name="ControlesMobile" type="Control" parent="." unique_id=383518836]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("13_g6klm")
