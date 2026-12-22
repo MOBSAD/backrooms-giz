@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Uso: ./release.sh 0.3.1 "Corrige marcas falsas"
+# Uso: ./release.sh 0.6.1 "Ajusta iluminação"
 set -euo pipefail
 
 versao="${1:?informe a versão}"
@@ -10,11 +10,32 @@ if [ -n "$(git status --porcelain)" ]; then
 	echo "Faça o commit antes." >&2
 	exit 1
 fi
+
+# A versão do jogo tem que ser a mesma da release
+if ! grep -qF "config/version=\"$versao\"" project.godot; then
+	echo "Atualize a versão no project.godot para $versao." >&2
+	exit 1
+fi
+
+# Apaga os antigos para nunca publicar um build velho
+mkdir -p build
+rm -f build/jogo.x86_64 build/jogo.exe build/jogo.apk build/*.zip
+
+godot --headless --export-release "Linux" build/jogo.x86_64
+godot --headless --export-release "Windows Desktop" build/jogo.exe
+godot --headless --export-release "Android" build/jogo.apk
+
+for arquivo in build/jogo.x86_64 build/jogo.exe build/jogo.apk; do
+	if [ ! -s "$arquivo" ]; then
+		echo "Falhou a exportação: $arquivo" >&2
+		exit 1
+	fi
+done
+
 git push
 
 cd build
-rm -f ./*.zip
 zip jogo-linux.zip jogo.x86_64
 zip jogo-windows.zip jogo.exe
 gh release create "v$versao" jogo-linux.zip jogo-windows.zip jogo.apk \
-	--title "v$versao" --notes "$notas"
+	--title "v$versao" --notes
