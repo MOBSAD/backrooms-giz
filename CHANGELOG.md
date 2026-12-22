@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.5.1
+
+- Correção de versionamento
+
 ## 0.5.0
 
 - Recorde local da maior fase alcançada
