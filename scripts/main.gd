@@ -23,7 +23,7 @@ const TEMAS := [
 		"teto": Color(0.12, 0.05, 0.05), "luz": Color(1.0, 0.25, 0.2), "neblina": 0.06},
 	{"nome": "Piscinas", "parede": Color(0.75, 0.87, 0.88), "chao": Color(0.25, 0.55, 0.6),
 		"teto": Color(0.8, 0.85, 0.85), "luz": Color(0.75, 1.0, 1.0), "neblina": 0.015},
-			{"nome": "Hospital Abandonado", "parede": Color(0.55, 0.68, 0.6), "chao": Color(0.3, 0.32, 0.3),
+	{"nome": "Hospital Abandonado", "parede": Color(0.55, 0.68, 0.6), "chao": Color(0.3, 0.32, 0.3),
 		"teto": Color(0.6, 0.63, 0.6), "luz": Color(0.85, 1.0, 0.9), "neblina": 0.03},
 	{"nome": "Esgoto", "parede": Color(0.22, 0.27, 0.16), "chao": Color(0.1, 0.13, 0.07),
 		"teto": Color(0.1, 0.12, 0.08), "luz": Color(0.65, 0.85, 0.35), "neblina": 0.07},
@@ -31,6 +31,16 @@ const TEMAS := [
 		"teto": Color(0.45, 0.38, 0.3), "luz": Color(1.0, 0.75, 0.45), "neblina": 0.025},
 	{"nome": "Vazio Azul", "parede": Color(0.1, 0.13, 0.3), "chao": Color(0.05, 0.06, 0.15),
 		"teto": Color(0.02, 0.03, 0.08), "luz": Color(0.4, 0.55, 1.0), "neblina": 0.08},
+	{"nome": "Escola Abandonada", "parede": Color(0.48, 0.43, 0.32), "chao": Color(0.19, 0.17, 0.14),
+		"teto": Color(0.58, 0.56, 0.48), "luz": Color(1.0, 0.86, 0.62), "neblina": 0.035},
+	{"nome": "Estacionamento", "parede": Color(0.28, 0.3, 0.33), "chao": Color(0.12, 0.13, 0.15),
+		"teto": Color(0.19, 0.2, 0.22), "luz": Color(0.75, 0.82, 1.0), "neblina": 0.065},
+	{"nome": "Shopping Abandonado", "parede": Color(0.52, 0.43, 0.38), "chao": Color(0.27, 0.23, 0.2),
+		"teto": Color(0.63, 0.58, 0.5), "luz": Color(1.0, 0.82, 0.62), "neblina": 0.025},
+	{"nome": "Fábrica Desativada", "parede": Color(0.32, 0.29, 0.24), "chao": Color(0.16, 0.15, 0.13),
+		"teto": Color(0.22, 0.21, 0.18), "luz": Color(1.0, 0.62, 0.32), "neblina": 0.055},
+	{"nome": "Arquivo Subterrâneo", "parede": Color(0.31, 0.27, 0.22), "chao": Color(0.13, 0.12, 0.1),
+		"teto": Color(0.2, 0.18, 0.15), "luz": Color(0.85, 0.72, 0.48), "neblina": 0.045},
 ]
 const LAYOUTS := ["corredores", "salas", "salão", "avenidas", "apertado", "galpão"]
 
@@ -94,15 +104,17 @@ func sortear_fase() -> void:
 	var maximo := mini(7 + fase, tamanho_maximo)
 	largura = randi_range(5, maximo)
 	altura = randi_range(5, maximo)
-	match layout:
-		"apertado": # corredores estreitos e teto baixo
-			tamanho_celula = randf_range(2.8, 3.3)
-			altura_parede = 2.5
-		"galpão": # espaços enormes
-			tamanho_celula = randf_range(7.0, 8.5)
-			altura_parede = randf_range(5.0, 6.0)
+	# Dimensões padrão; layouts especiais sobrescrevem estes valores.
 	tamanho_celula = randf_range(4.0, 6.5)
 	altura_parede = randf_range(2.8, 4.5)
+
+	match layout:
+		"apertado": # Corredores estreitos e teto baixo.
+			tamanho_celula = randf_range(2.8, 3.3)
+			altura_parede = 2.5
+		"galpão": # Espaços enormes.
+			tamanho_celula = randf_range(7.0, 8.5)
+			altura_parede = randf_range(5.0, 6.0)
 	quantidade_fusiveis = randi_range(2, mini(3 + fase / 2, 8))
 
 	for nome in ["parede", "chao", "teto"]:
@@ -421,7 +433,6 @@ func _ao_entrar_na_saida(body: Node3D) -> void:
 
 # Começa preto com o nome da fase e clareia
 func abrir_fase() -> void:
-	
 	transicao.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	titulo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
