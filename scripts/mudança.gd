@@ -43,8 +43,10 @@ func _ao_acabar_intervalo() -> void:
 func apagao() -> void:
 	var ambiente: Environment = get_viewport().get_camera_3d().get_world_3d().environment
 	var energia := ambiente.ambient_light_energy
+	var neblina := ambiente.fog_light_energy
 
-	ambiente.ambient_light_energy = 0.03
+	ambiente.ambient_light_energy = 0.12
+	ambiente.fog_light_energy = neblina * 0.5
 	get_tree().call_group("lampadas", "ligar", false)
 	main.mensagem.text = "As luzes caíram."
 
@@ -61,6 +63,7 @@ func apagao() -> void:
 	await get_tree().create_timer(duracao_apagao / 2.0, false).timeout
 
 	ambiente.ambient_light_energy = energia
+	ambiente.fog_light_energy = neblina
 	get_tree().call_group("lampadas", "ligar", true)
 	main.mensagem.text = ""
 

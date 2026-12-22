@@ -257,7 +257,7 @@ func posicao_centro(celula: Vector2i) -> Vector3:
 
 
 func criar_ambiente() -> void:
-	var ambiente := Environment.new()
+	var ambiente: Environment = $WorldEnvironment.environment
 	ambiente.background_mode = Environment.BG_COLOR
 	ambiente.background_color = Color.BLACK
 	ambiente.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -265,12 +265,8 @@ func criar_ambiente() -> void:
 	ambiente.ambient_light_energy = 0.25
 	ambiente.fog_enabled = true
 	ambiente.fog_light_color = tema["parede"].darkened(0.6)
+	ambiente.fog_light_energy = 1.0
 	ambiente.fog_density = tema["neblina"]
-
-	var mundo := WorldEnvironment.new()
-	mundo.environment = ambiente
-	add_child(mundo)
-
 
 func criar_bloco(posicao: Vector3, tamanho: Vector3, material: Material) -> StaticBody3D:
 	var bloco := StaticBody3D.new()

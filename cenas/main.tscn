@@ -40,11 +40,10 @@ giz_scene = ExtResource("3_7mycd")
 quantidade_giz = 5
 tamanho_maximo = 40
 lampada_scene = ExtResource("4_4c57u")
+distorcao = null
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1582588022]
 environment = SubResource("Environment_1bvp3")
-
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1894814179]
 
 [node name="Floor" type="StaticBody3D" parent="." unique_id=795247027]
 script = ExtResource("1_h2yge")
@@ -113,13 +112,6 @@ stream = ExtResource("10_ocpn0")
 
 [node name="Mudança" type="Node" parent="." unique_id=873265460]
 script = ExtResource("7_kek77")
-intervalo_min = 10.0
-intervalo_max = 30.0
-duracao_aviso = 5.0
-trocas_base = 20
-chance_apagao = 1.0
-duracao_apagao = 20.0
-trocas_apagao = 20
 
 [node name="Intervalo" type="Timer" parent="Mudança" unique_id=1060876049]
 autostart = true
