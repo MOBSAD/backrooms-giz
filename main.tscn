@@ -1,0 +1,123 @@
+[gd_scene format=3 uid="uid://84l7jcg6di1h"]
+
+[ext_resource type="PackedScene" uid="uid://djq2781rdyser" path="res://player.tscn" id="1_0xm2m"]
+[ext_resource type="Script" uid="uid://ccfpwn5c4mrmo" path="res://scripts/main.gd" id="1_1bvp3"]
+[ext_resource type="Script" uid="uid://d2767bypl2i7" path="res://scripts/floor.gd" id="1_h2yge"]
+[ext_resource type="Script" uid="uid://c3qgrfxkufrvj" path="res://scripts/player.gd" id="2_h2yge"]
+[ext_resource type="PackedScene" uid="uid://c2aw5wsg2chrt" path="res://giz.tscn" id="3_7mycd"]
+[ext_resource type="PackedScene" uid="uid://d0ba4vygnhs6a" path="res://lampada.tscn" id="4_4c57u"]
+[ext_resource type="PackedScene" uid="uid://dfofckdhtu7tb" path="res://fusivel.tscn" id="5_lquwl"]
+[ext_resource type="Script" uid="uid://dxemkwhrx0di1" path="res://scripts/mudança.gd" id="7_kek77"]
+[ext_resource type="PackedScene" uid="uid://2xci5ecronlw" path="res://marca.tscn" id="9_dg77c"]
+[ext_resource type="Script" uid="uid://dkl5vxboyy77v" path="res://scripts/marcas_falsas.gd" id="9_efxa6"]
+[ext_resource type="AudioStream" uid="uid://dysau53tijllc" path="res://sons/movingstone.ogg" id="11_efxa6"]
+[ext_resource type="AudioStream" uid="uid://5osuaiexhnvl" path="res://sons/a-medium-sized-ball-was-placed-on-the-bottom-of-the-snowman-we-collect-a-snowman.ogg" id="12_dg77c"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_kek77"]
+
+[sub_resource type="Sky" id="Sky_272bh"]
+sky_material = SubResource("ProceduralSkyMaterial_kek77")
+
+[sub_resource type="Environment" id="Environment_1bvp3"]
+background_mode = 2
+sky = SubResource("Sky_272bh")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_l4hgs"]
+
+[sub_resource type="ConcavePolygonShape3D" id="ConcavePolygonShape3D_lquwl"]
+data = PackedVector3Array(1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, -1, 0, -1, 1, 0, -1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_efxa6"]
+font_size = 40
+
+[node name="Main" type="Node3D" unique_id=955518876]
+script = ExtResource("1_1bvp3")
+fusivel_scene = ExtResource("5_lquwl")
+giz_scene = ExtResource("3_7mycd")
+quantidade_giz = 5
+tamanho_maximo = 20
+lampada_scene = ExtResource("4_4c57u")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1582588022]
+environment = SubResource("Environment_1bvp3")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1894814179]
+
+[node name="Floor" type="StaticBody3D" parent="." unique_id=795247027]
+script = ExtResource("1_h2yge")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Floor" unique_id=978046384]
+mesh = SubResource("PlaneMesh_l4hgs")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor" unique_id=1036201016]
+shape = SubResource("ConcavePolygonShape3D_lquwl")
+
+[node name="Player" parent="." unique_id=550068195 instance=ExtResource("1_0xm2m")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0908911, 0)
+script = ExtResource("2_h2yge")
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=661353988]
+
+[node name="VBoxContainer" type="VBoxContainer" parent="HUD" unique_id=1911501149]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Contador" type="Label" parent="HUD/VBoxContainer" unique_id=1496920740]
+layout_mode = 2
+
+[node name="LabelFolego" type="Label" parent="HUD/VBoxContainer" unique_id=787808306]
+layout_mode = 2
+
+[node name="BarraFolego" type="ProgressBar" parent="HUD/VBoxContainer" unique_id=1459638257]
+custom_maximum_size = Vector2(200, 24)
+layout_mode = 2
+
+[node name="Mensagem" type="Label" parent="HUD/VBoxContainer" unique_id=1298018260]
+layout_mode = 2
+
+[node name="LabelGiz" type="Label" parent="HUD/VBoxContainer" unique_id=904463747]
+layout_mode = 2
+
+[node name="Transicao" type="ColorRect" parent="HUD" unique_id=1304941681]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+metadata/_edit_use_anchors_ = true
+
+[node name="Titulo" type="Label" parent="HUD/Transicao" unique_id=2101805040]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 23.0
+label_settings = SubResource("LabelSettings_efxa6")
+
+[node name="MarcasFalsas" type="Node" parent="." unique_id=167741021]
+script = ExtResource("9_efxa6")
+marca_scene = ExtResource("9_dg77c")
+fase_minima = 3
+intervalo_min = 2.0
+intervalo_max = 2.0
+maximo_por_fase = 2
+altura_marca = 1.0
+
+[node name="Mudança" type="Node" parent="." unique_id=873265460]
+script = ExtResource("7_kek77")
+intervalo_min = 10.0
+intervalo_max = 30.0
+duracao_aviso = 5.0
+trocas_base = 20
+
+[node name="Intervalo" type="Timer" parent="Mudança" unique_id=1060876049]
+autostart = true
+
+[node name="SomArrasto" type="AudioStreamPlayer3D" parent="Mudança" unique_id=734541792]
+stream = ExtResource("11_efxa6")
+
+[node name="SomFusivel" type="AudioStreamPlayer" parent="." unique_id=1471879555]
+stream = ExtResource("12_dg77c")

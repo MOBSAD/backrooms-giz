@@ -1,0 +1,18 @@
+[gd_scene format=3 uid="uid://2xci5ecronlw"]
+
+[ext_resource type="Texture2D" uid="uid://b4ei5nwu0v78s" path="res://seta.svg" id="1_e8tu4"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e8tu4"]
+transparency = 2
+alpha_scissor_threshold = 0.5
+alpha_antialiasing_mode = 0
+albedo_texture = ExtResource("1_e8tu4")
+
+[sub_resource type="QuadMesh" id="QuadMesh_7fo5o"]
+material = SubResource("StandardMaterial3D_e8tu4")
+size = Vector2(0.6, 0.6)
+
+[node name="Marca" type="Node3D" unique_id=1186770641]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=299509076]
+mesh = SubResource("QuadMesh_7fo5o")

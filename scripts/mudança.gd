@@ -1,0 +1,132 @@
+extends Node
+
+@export var intervalo_min: float = 25.0
+@export var intervalo_max: float = 45.0
+@export var duracao_aviso: float = 3.0
+@export var trocas_base: int = 2
+
+var avisando: bool = false
+
+@onready var main = get_parent()
+@onready var intervalo: Timer = $Intervalo
+@onready var som: AudioStreamPlayer3D = $SomArrasto
+
+
+func _ready() -> void:
+	intervalo.one_shot = true
+	intervalo.timeout.connect(_ao_acabar_intervalo)
+	agendar()
+
+
+func agendar() -> void:
+	avisando = false
+	intervalo.start(randf_range(intervalo_min, intervalo_max))
+
+
+func _ao_acabar_intervalo() -> void:
+	if not avisando:
+		avisando = true
+		get_tree().call_group("lampadas", "piscar", duracao_aviso)
+		intervalo.start(duracao_aviso)
+	else:
+		mudar()
+		agendar()
+
+
+func mudar() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var mudou := false
+
+	# Cada fusível coletado deixa o lugar mais agitado
+	for i in range(trocas_base + main.fusiveis_coletados):
+		if trocar_parede(camera):
+			mudou = true
+
+	if mudou and som.stream:
+		som.play()
+
+
+# Abre uma parede e a leva para outra passagem
+func trocar_parede(camera: Camera3D) -> bool:
+	var fechadas: Array = main.paredes.keys().filter(
+		func(c): return not visivel(camera, c)
+	)
+	if fechadas.is_empty():
+		return false
+
+	var antiga: Vector3i = fechadas.pick_random()
+	ligar(antiga, true)
+
+	var candidatas := passagens_abertas()
+	candidatas.shuffle()
+
+	for nova in candidatas:
+		if nova == antiga or visivel(camera, nova):
+			continue
+
+		ligar(nova, false)
+		if tudo_alcancavel():
+			var bloco: Node3D = main.paredes[antiga]
+			main.paredes.erase(antiga)
+			main.paredes[nova] = bloco
+			main.posicionar_parede(bloco, nova)
+			som.global_position = bloco.global_position
+			return true
+		ligar(nova, true) # isolaria alguma área, desfaz
+
+	ligar(antiga, false)
+	return false
+
+
+# chave: x, y = célula; z = 0 (leste) ou 1 (sul)
+func direcao_de(chave: Vector3i) -> Vector2i:
+	return Vector2i(1, 0) if chave.z == 0 else Vector2i(0, 1)
+
+
+func ligar(chave: Vector3i, aberta: bool) -> void:
+	var celula := Vector2i(chave.x, chave.y)
+	var direcao := direcao_de(chave)
+
+	if aberta:
+		main.abrir(celula, direcao)
+	else:
+		main.passagens[celula].erase(direcao)
+		main.passagens[celula + direcao].erase(-direcao)
+
+
+func passagens_abertas() -> Array:
+	var lista := []
+	for celula in main.passagens:
+		for z in 2:
+			var chave := Vector3i(celula.x, celula.y, z)
+			if main.passagens[celula].has(direcao_de(chave)):
+				lista.append(chave)
+	return lista
+
+
+func tudo_alcancavel() -> bool:
+	var visitadas := {Vector2i.ZERO: true}
+	var fila: Array[Vector2i] = [Vector2i.ZERO]
+
+	while not fila.is_empty():
+		var atual: Vector2i = fila.pop_back()
+		for direcao in main.passagens[atual]:
+			if not visitadas.has(atual + direcao):
+				visitadas[atual + direcao] = true
+				fila.append(atual + direcao)
+
+	return visitadas.size() == main.passagens.size()
+
+
+func visivel(camera: Camera3D, chave: Vector3i) -> bool:
+	var centro: Vector3 = main.posicao_parede(chave)
+	if camera.global_position.distance_to(centro) < main.tamanho_celula * 1.2:
+		return true
+
+	var lado := Vector3.BACK if chave.z == 0 else Vector3.RIGHT
+	lado *= main.tamanho_celula / 2.0
+
+	for ponto in [centro - lado, centro, centro + lado]:
+		if camera.is_position_in_frustum(ponto):
+			return true
+	return false

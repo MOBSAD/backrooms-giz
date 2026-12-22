@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://blorra2k73iwu"
+path="res://.godot/imported/Moving Stone Meme Sound Effect #sfx [HI7aymMhfqo].m4a.ogg-4f541d27663204f04c2f105bff149e33.oggvorbisstr"
+
+[deps]
+
+source_file="res://sons/Moving Stone Meme Sound Effect #sfx [HI7aymMhfqo].m4a.ogg"
+dest_files=["res://.godot/imported/Moving Stone Meme Sound Effect #sfx [HI7aymMhfqo].m4a.ogg-4f541d27663204f04c2f105bff149e33.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
