@@ -38,4 +38,4 @@ cd build
 zip jogo-linux.zip jogo.x86_64
 zip jogo-windows.zip jogo.exe
 gh release create "v$versao" jogo-linux.zip jogo-windows.zip jogo.apk \
-	--title "v$versao" --notes
+	--title "v$versao" --notes "$notas"
