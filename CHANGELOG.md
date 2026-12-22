@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.6.1
+
+- Ajuste na iluminação do apagão
+
 ## 0.5.1
 
 - Correção de versionamento
