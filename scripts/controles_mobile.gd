@@ -10,8 +10,7 @@ var origem: Vector2
 var alavanca: Vector2
 var botoes: Dictionary = {} # dedo -> nome do botão
 
-@onready var player: CharacterBody3D = $"../../Player"
-
+@onready var player: CharacterBody3D = $"../Player"
 
 func _ready() -> void:
 	# No PC o nó fica desligado
