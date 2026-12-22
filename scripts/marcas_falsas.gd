@@ -40,16 +40,16 @@ func criar_marca() -> void:
 
 	# Só paredes distantes e fora da tela
 	var escondidas: Array = main.paredes.values().filter(
-		func(parede):
-			var longe: bool = camera.global_position.distance_to(parede.global_position) > main.tamanho_celula * 1.5
-			return longe and not camera.is_position_in_frustum(parede.global_position)
+		func(p):
+			var longe: bool = camera.global_position.distance_to(p.global_position) > main.tamanho_celula * 1.5
+			return longe and not camera.is_position_in_frustum(p.global_position)
 	)
 	if escondidas.is_empty():
 		return
 
 	var parede: Node3D = escondidas.pick_random()
 	var lado: float = [-1.0, 1.0].pick_random()
-	var folga: float = main.tamanho_celula * 0.3
+	var folga: float = main.tamanho_celula * 0.15
 
 	var marca: Node3D = marca_scene.instantiate()
 	# Posição local: a marca acompanha a parede se ela mudar

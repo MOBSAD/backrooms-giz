@@ -5,6 +5,7 @@ extends Node3D
 @export var quantidade_giz: int = 2
 @export_range(8, 40, 1) var tamanho_maximo: int = 32
 @export var lampada_scene: PackedScene
+@export_range(0.0, 0.22) var distorcao: float = 0.2 # 0 = paredes retas
 @onready var transicao: ColorRect = $HUD/Transicao
 @onready var titulo: Label = $HUD/Transicao/Titulo
 
@@ -64,6 +65,7 @@ var quantidade_fusiveis: int
 var fusiveis_coletados: int = 0
 var terminou: bool = false
 var paredes: Dictionary = {} # paredes internas, que podem mudar
+var vertices: Dictionary = {} # cantos da grade, deslocados para criar ângulos
 
 @onready var contador: Label = $HUD/VBoxContainer/Contador
 @onready var mensagem: Label = $HUD/VBoxContainer/Mensagem
@@ -289,57 +291,102 @@ func criar_bloco(posicao: Vector3, tamanho: Vector3, material: Material) -> Stat
 	return bloco
 
 
+# Desloca os cantos da grade. Paredes vizinhas usam o mesmo canto, então se encontram
+func gerar_vertices() -> void:
+	var limite := tamanho_celula * distorcao
+
+	for j in range(altura + 1):
+		for i in range(largura + 1):
+			var ponto := Vector3(
+				(i - largura / 2.0) * tamanho_celula,
+				0.0,
+				(j - altura / 2.0) * tamanho_celula
+			)
+			# Nas bordas o canto só desliza ao longo delas
+			if i > 0 and i < largura:
+				ponto.x += randf_range(-limite, limite)
+			if j > 0 and j < altura:
+				ponto.z += randf_range(-limite, limite)
+			vertices[Vector2i(i, j)] = ponto
+
+
 func criar_mapa() -> void:
+	gerar_vertices()
+
 	var total := Vector3(largura * tamanho_celula, 0.2, altura * tamanho_celula)
 	criar_bloco(Vector3(0, -0.1, 0), total, materiais["chao"])
 	criar_bloco(Vector3(0, altura_parede + 0.1, 0), total, materiais["teto"])
 
-	var meio := tamanho_celula / 2.0
-	var y := altura_parede / 2.0
-	var parede_x := Vector3(tamanho_celula, altura_parede, ESPESSURA)
-	var parede_z := Vector3(ESPESSURA, altura_parede, tamanho_celula)
-	var mat: Material = materiais["parede"]
+	# Bordas externas (fixas)
+	for x in range(largura):
+		criar_parede(vertices[Vector2i(x, 0)], vertices[Vector2i(x + 1, 0)])
+		criar_parede(vertices[Vector2i(x, altura)], vertices[Vector2i(x + 1, altura)])
+	for y in range(altura):
+		criar_parede(vertices[Vector2i(0, y)], vertices[Vector2i(0, y + 1)])
+		criar_parede(vertices[Vector2i(largura, y)], vertices[Vector2i(largura, y + 1)])
 
 	for celula in passagens:
-		var centro := posicao_centro(celula)
 		var abertas: Dictionary = passagens[celula]
-
-		# Bordas externas (fixas)
-		if celula.y == 0:
-			criar_bloco(centro + Vector3(0, y, -meio), parede_x, mat)
-		if celula.x == 0:
-			criar_bloco(centro + Vector3(-meio, y, 0), parede_z, mat)
-		if celula.x == largura - 1:
-			criar_bloco(centro + Vector3(meio, y, 0), parede_z, mat)
-		if celula.y == altura - 1:
-			criar_bloco(centro + Vector3(0, y, meio), parede_x, mat)
 
 		# Paredes internas (móveis)
 		for z in 2:
 			var direcao := Vector2i(1, 0) if z == 0 else Vector2i(0, 1)
 			if dentro(celula + direcao) and not abertas.has(direcao):
 				var chave := Vector3i(celula.x, celula.y, z)
-				var bloco := criar_bloco(Vector3.ZERO, parede_x, mat)
-				posicionar_parede(bloco, chave)
-				paredes[chave] = bloco
+				var lados := pontas(chave)
+				paredes[chave] = criar_parede(lados[0], lados[1])
 
 		var abre_area := abertas.has(Vector2i(1, 0)) and abertas.has(Vector2i(0, 1))
 		if abre_area and randf() < 0.5:
-			criar_bloco(centro + Vector3(meio, y, meio), Vector3(0.8, altura_parede, 0.8), mat)
+			var canto: Vector3 = vertices[celula + Vector2i.ONE]
+			criar_bloco(
+				canto + Vector3(0, altura_parede / 2.0, 0),
+				Vector3(0.8, altura_parede, 0.8),
+				materiais["parede"]
+			)
+
+
+func criar_parede(a: Vector3, b: Vector3) -> StaticBody3D:
+	var bloco := criar_bloco(
+		Vector3.ZERO, Vector3(1.0, altura_parede, ESPESSURA), materiais["parede"]
+	)
+	ajustar_parede(bloco, a, b)
+	return bloco
+
+
+# Estica e gira o bloco para ligar dois cantos
+func ajustar_parede(bloco: Node3D, a: Vector3, b: Vector3) -> void:
+	var direcao := b - a
+	# A sobra igual à espessura fecha as frestas nas quinas
+	var tamanho := Vector3(direcao.length() + ESPESSURA, altura_parede, ESPESSURA)
+
+	bloco.position = (a + b) / 2.0 + Vector3(0, altura_parede / 2.0, 0)
+	bloco.rotation.y = atan2(-direcao.z, direcao.x)
+	(bloco.get_child(0) as MeshInstance3D).mesh.size = tamanho
+	(bloco.get_child(1) as CollisionShape3D).shape.size = tamanho
+
+	# Marcas levadas para uma parede menor não podem sobrar para fora
+	var limite := maxf(0.0, direcao.length() / 2.0 - 0.35)
+	for i in range(2, bloco.get_child_count()):
+		var marca := bloco.get_child(i) as Node3D
+		marca.position.x = clampf(marca.position.x, -limite, limite)
+
+
+# chave: x, y = célula; z = 0 (leste) ou 1 (sul)
+func pontas(chave: Vector3i) -> Array:
+	var inicial := Vector2i(chave.x + 1, chave.y) if chave.z == 0 else Vector2i(chave.x, chave.y + 1)
+	return [vertices[inicial], vertices[Vector2i(chave.x + 1, chave.y + 1)]]
 
 
 func posicao_parede(chave: Vector3i) -> Vector3:
-	var deslocamento := Vector3(0.5, 0, 0) if chave.z == 0 else Vector3(0, 0, 0.5)
-	return (
-		posicao_centro(Vector2i(chave.x, chave.y))
-		+ deslocamento * tamanho_celula
-		+ Vector3(0, altura_parede / 2.0, 0)
-	)
+	var lados := pontas(chave)
+	return (lados[0] + lados[1]) / 2.0 + Vector3(0, altura_parede / 2.0, 0)
 
 
 func posicionar_parede(bloco: Node3D, chave: Vector3i) -> void:
-	bloco.position = posicao_parede(chave)
-	bloco.rotation.y = PI / 2 if chave.z == 0 else 0.0
+	var lados := pontas(chave)
+	ajustar_parede(bloco, lados[0], lados[1])
+
 
 func criar_luzes() -> void:
 	if lampada_scene == null:
@@ -381,7 +428,7 @@ func celulas_livres() -> Array:
 
 func espalhar(cena: PackedScene, quantidade: int, altura_item: float) -> void:
 	var livres := celulas_livres()
-	var folga := tamanho_celula * 0.25
+	var folga := tamanho_celula * 0.18
 
 	for i in range(mini(quantidade, livres.size())):
 		var item: Node3D = cena.instantiate()

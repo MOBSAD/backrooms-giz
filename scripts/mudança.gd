@@ -123,10 +123,11 @@ func visivel(camera: Camera3D, chave: Vector3i) -> bool:
 	if camera.global_position.distance_to(centro) < main.tamanho_celula * 1.2:
 		return true
 
-	var lado := Vector3.BACK if chave.z == 0 else Vector3.RIGHT
-	lado *= main.tamanho_celula / 2.0
+	# Testa o meio e as duas pontas da parede, já no ângulo certo
+	var lados: Array = main.pontas(chave)
+	var altura := Vector3(0, centro.y, 0)
 
-	for ponto in [centro - lado, centro, centro + lado]:
+	for ponto in [lados[0] + altura, centro, lados[1] + altura]:
 		if camera.is_position_in_frustum(ponto):
 			return true
 	return false
