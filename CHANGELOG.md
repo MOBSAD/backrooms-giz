@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.11.1
+
+- HUD afastado das bordas e do recorte da câmera
+- Barra de fôlego fina, visível só quando não está cheia
+- Luzes param de piscar durante a pausa
+- Opção de VSync nas configurações
+
 ## 0.11.0
 
 - Botão "Nova versão disponível" no menu principal

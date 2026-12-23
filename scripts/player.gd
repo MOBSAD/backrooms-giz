@@ -45,6 +45,11 @@ func _ready() -> void:
 	folego = folego_maximo
 	posicao_camera = camera.position
 	fov_base = camera.fov
+	# Barra fina e sem número
+	barra_folego.show_percentage = false
+	barra_folego.custom_minimum_size = Vector2(200, 8)
+	barra_folego.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	barra_folego.modulate.a = 0.0
 	barra_folego.max_value = folego_maximo
 	barra_folego.value = folego
 	configurar_controles()
@@ -147,7 +152,10 @@ func atualizar_folego(delta: float, rapidez: float) -> void:
 		exausto = false
 
 	barra_folego.value = folego
-	barra_folego.modulate = Color.RED if exausto else Color.WHITE
+	barra_folego.self_modulate = Color.RED if exausto else Color.WHITE
+	# Some quando está cheia (por transparência, para o texto abaixo não pular)
+	var alvo_alfa := 1.0 if folego < folego_maximo else 0.0
+	barra_folego.modulate.a = move_toward(barra_folego.modulate.a, alvo_alfa, delta * 3.0)
 
 
 func atualizar_camera(delta: float, rapidez: float, input_dir: Vector2) -> void:

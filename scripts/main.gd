@@ -656,11 +656,23 @@ func fechar_fase() -> void:
 	tween.tween_callback(get_tree().reload_current_scene)
 
 func criar_interface() -> void:
+	ajustar_margens()
+	get_viewport().size_changed.connect(ajustar_margens)
 	if fase == 1:
 		mensagem.text = "Paredes riscadas por você não mudam."
 	else:
 		mensagem.text = "%s: encontre os fusíveis e a saída." % tema["nome"]
 	atualizar_contador()
+
+
+# Afasta o HUD das bordas e do recorte da câmera no celular
+func ajustar_margens() -> void:
+	var margem := Config.margens()
+	var caixa: Control = $HUD/VBoxContainer
+	caixa.offset_left = margem.position.x
+	caixa.offset_top = margem.position.y
+	caixa.offset_right = -margem.size.x
+	caixa.offset_bottom = -margem.size.y
 
 
 func coletar_fusivel() -> void:

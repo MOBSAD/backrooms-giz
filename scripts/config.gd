@@ -7,6 +7,7 @@ const FPS_MAXIMO := 120
 var sensibilidade: float = 1.0 # multiplicador, vale para mouse e toque
 var limite_fps: int = 60 # 0 = ilimitado
 var mostrar_fps: bool = true
+var vsync: bool = false
 var contador: Label
 
 
@@ -19,6 +20,7 @@ func _ready() -> void:
 		sensibilidade = config.get_value("controles", "sensibilidade", sensibilidade)
 		limite_fps = config.get_value("video", "limite_fps", limite_fps)
 		mostrar_fps = config.get_value("video", "mostrar_fps", mostrar_fps)
+		vsync = config.get_value("video", "vsync", vsync)
 
 	contador = Label.new()
 	contador.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -27,11 +29,8 @@ func _ready() -> void:
 	add_child(contador)
 	contador.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	contador.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	contador.offset_right = -40
-	contador.offset_top = 12
-
-	# Sem VSync, para o limite valer mesmo acima da taxa do monitor
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	posicionar_contador()
+	get_viewport().size_changed.connect(posicionar_contador)
 	aplicar()
 
 
@@ -42,6 +41,30 @@ func _process(_delta: float) -> void:
 func aplicar() -> void:
 	Engine.max_fps = limite_fps
 	contador.visible = mostrar_fps
+	# Desligado, o limite vale mesmo acima da taxa do monitor
+	DisplayServer.window_set_vsync_mode(
+		DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED
+	)
+
+
+func posicionar_contador() -> void:
+	var margem := margens()
+	contador.offset_right = -margem.size.x
+	contador.offset_top = margem.position.y
+
+
+# position = margens esquerda e superior; size = direita e inferior
+func margens() -> Rect2:
+	var minima := Vector2(24, 16)
+	var inicio := minima
+	var fim := minima
+	if OS.has_feature("mobile"):
+		var tela := Vector2(DisplayServer.window_get_size())
+		var segura := Rect2(DisplayServer.get_display_safe_area())
+		var escala := get_viewport().get_visible_rect().size / tela
+		inicio = inicio.max(segura.position * escala)
+		fim = fim.max((tela - segura.end) * escala)
+	return Rect2(inicio, fim)
 
 
 func salvar() -> void:
@@ -49,6 +72,7 @@ func salvar() -> void:
 	config.set_value("controles", "sensibilidade", sensibilidade)
 	config.set_value("video", "limite_fps", limite_fps)
 	config.set_value("video", "mostrar_fps", mostrar_fps)
+	config.set_value("video", "vsync", vsync)
 	config.save(ARQUIVO)
 
 
@@ -77,6 +101,15 @@ func criar_opcoes(pai: Node, ao_mudar_sensi: Callable = Callable()) -> void:
 		aplicar()
 		salvar())
 	pai.add_child(caixa)
+
+	var caixa_vsync := CheckButton.new()
+	caixa_vsync.text = "VSync"
+	caixa_vsync.button_pressed = vsync
+	caixa_vsync.toggled.connect(func(ligado: bool):
+		vsync = ligado
+		aplicar()
+		salvar())
+	pai.add_child(caixa_vsync)
 
 
 func _nome_limite() -> String:

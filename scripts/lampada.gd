@@ -31,7 +31,7 @@ func piscar(duracao: float = 3.0) -> void:
 	while tempo < duracao:
 		var espera := randf_range(0.05, 0.2)
 		light_energy = energia * randf_range(0.05, 1.0)
-		await get_tree().create_timer(espera).timeout
+		await get_tree().create_timer(espera, false).timeout # para junto com a pausa
 		tempo += espera
 
 	light_energy = energia
