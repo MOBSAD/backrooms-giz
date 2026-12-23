@@ -5,6 +5,9 @@ const Estatisticas := preload("res://scripts/estatisticas.gd")
 const Inventario := preload("res://scripts/inventario.gd")
 const Atualizacao := preload("res://scripts/atualizacao.gd")
 
+const Personagem := preload("res://scripts/personagem.gd")
+
+var boneco: Node3D
 var botoes: VBoxContainer
 var opcoes: VBoxContainer
 
@@ -20,6 +23,8 @@ func _ready() -> void:
 	fundo.color = Color(0.09, 0.08, 0.03)
 	add_child(fundo)
 	fundo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	criar_vitrine()
 
 	var centro := CenterContainer.new()
 	add_child(centro)
@@ -39,6 +44,40 @@ func _ready() -> void:
 	Config.criar_opcoes(opcoes)
 	_botao(opcoes, "Voltar", mostrar_opcoes.bind(false))
 	opcoes.hide()
+
+
+# O personagem à esquerda dos botões
+func criar_vitrine() -> void:
+	var quadro := SubViewportContainer.new()
+	quadro.stretch = true
+	quadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(quadro)
+	quadro.anchor_right = 0.34
+	quadro.anchor_top = 0.08
+	quadro.anchor_bottom = 0.96
+	var tela := SubViewport.new()
+	tela.own_world_3d = true
+	tela.transparent_bg = true
+	tela.msaa_3d = Viewport.MSAA_4X
+	quadro.add_child(tela)
+
+	boneco = Personagem.new()
+	tela.add_child(boneco)
+	var camera := Camera3D.new()
+	camera.position = Vector3(0, 0.95, -3.0)
+	camera.rotation.y = PI
+	camera.fov = 36.0
+	tela.add_child(camera)
+	for dados in [[Vector3(-30, 150, 0), 1.3], [Vector3(-10, -60, 0), 0.6]]:
+		var luz := DirectionalLight3D.new()
+		luz.rotation_degrees = dados[0]
+		luz.light_energy = dados[1]
+		tela.add_child(luz)
+
+
+# Balança de um lado para o outro, mostrando a mochila e os óculos
+func _process(_delta: float) -> void:
+	boneco.rotation.y = sin(Time.get_ticks_msec() / 1400.0) * 0.7
 
 
 func _caixa(pai: Node, titulo: String) -> VBoxContainer:

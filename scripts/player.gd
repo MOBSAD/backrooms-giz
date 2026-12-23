@@ -25,6 +25,10 @@ extends CharacterBody3D
 @export var arrasto_maximo: float = 10.0 # graus
 @export var inclinacao_giro: float = 0.3
 
+const Personagem := preload("res://scripts/personagem.gd")
+const MALHAS := [null, preload("res://modelos/fusivel.res"), preload("res://modelos/giz.res")]
+
+var corpo: Node3D
 var gravidade: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var rotacao_vertical: float = 0.0
 var atraso: Vector2 = Vector2.ZERO
@@ -52,8 +56,28 @@ func _ready() -> void:
 	barra_folego.modulate.a = 0.0
 	barra_folego.max_value = folego_maximo
 	barra_folego.value = folego
+	criar_corpo()
 	configurar_controles()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+# Corpo visto ao olhar para baixo, um pouco recuado para não tapar a câmera
+func criar_corpo() -> void:
+	corpo = Personagem.new()
+	corpo.primeira_pessoa = true
+	corpo.scale = Vector3.ONE * 0.66
+	corpo.position = Vector3(0, -1.0, 0.18)
+	add_child(corpo)
+
+
+func animar_corpo(delta: float) -> void:
+	var inventario = $Inventario
+	var mao: int = inventario.mao
+	var tem: bool = (mao == inventario.GIZ and inventario.giz > 0) \
+		or (mao == inventario.FUSIVEL and inventario.fusiveis > 0)
+	corpo.item.mesh = MALHAS[mao] if tem else null
+	var forca := clampf(Vector2(velocity.x, velocity.z).length() / velocidade, 0.0, 1.0)
+	corpo.animar(fase_passo, forca, tem, delta)
 
 
 func configurar_controles() -> void:
@@ -101,6 +125,7 @@ func girar_visao(movimento: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+	animar_corpo(delta)
 	atraso = atraso.lerp(Vector2.ZERO, 1.0 - exp(-suavidade_arrasto * delta))
 	camera.rotation.x = rotacao_vertical + atraso.y
 	camera.rotation.y = atraso.x

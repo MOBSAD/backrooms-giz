@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.12.0
+
+- Novo personagem: aparece no menu e ao olhar para baixo
+- O giz ou o fusível aparece na mão
+
 ## 0.11.2
 
 - Giz só risca quando está na mão
