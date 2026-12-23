@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.11.0
+
+- Botão "Nova versão disponível" no menu principal
+- Android passa a pedir permissão de internet
+
 ## 0.10.2
 
 - Corrige os círculos (faixas de cor) na iluminação

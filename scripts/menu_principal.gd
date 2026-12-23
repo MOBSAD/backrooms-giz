@@ -3,6 +3,7 @@ extends Control
 const Main := preload("res://scripts/main.gd")
 const Estatisticas := preload("res://scripts/estatisticas.gd")
 const Inventario := preload("res://scripts/inventario.gd")
+const Atualizacao := preload("res://scripts/atualizacao.gd")
 
 var botoes: VBoxContainer
 var opcoes: VBoxContainer
@@ -28,6 +29,7 @@ func _ready() -> void:
 	_botao(botoes, "Jogar", jogar).grab_focus()
 	_botao(botoes, "Configurações", mostrar_opcoes.bind(true))
 	_botao(botoes, "Sair", get_tree().quit)
+	botoes.add_child(Atualizacao.new())
 	var versao := Label.new()
 	versao.text = "v%s" % ProjectSettings.get_setting("application/config/version")
 	versao.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
