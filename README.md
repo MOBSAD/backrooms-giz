@@ -1,65 +1,145 @@
 # Backrooms Giz
 
-Jogo 3D de exploração e suspense em primeira pessoa, inspirado em Backrooms.
-Encontre os fusíveis e ache a saída de um labirinto que **muda quando você não está olhando**.
+Backrooms Giz é um jogo 3D de exploração e suspense em primeira pessoa feito com
+Godot 4.8. Cada fase gera um labirinto diferente, procura os fusíveis espalhados
+pelo mapa e leva todos até o painel da saída.
 
-> Em desenvolvimento. Veja as novidades no [CHANGELOG](CHANGELOG.md).
+> Versão atual: **0.12.0**. Veja as mudanças anteriores no [CHANGELOG](CHANGELOG.md).
 
-## Como jogar
+## Objetivo
 
-- Segure o item antes de usar: giz para riscar, fusível para o painel.
-- Pegue os fusíveis e segure o botão de interação por 3 segundos no painel da saída.
-- Pegue giz pelo caminho e marque o chão e as paredes.
-- Uma parede riscada por você fica travada por 2 mudanças.
-- Quando as luzes piscarem, o labirinto vai mudar.
-- Nem toda marca foi feita por você.
+1. Explore o labirinto e interaja com os fusíveis.
+2. Equipe o fusível e segure o botão de interação no painel da saída por 3 segundos.
+3. Coloque a quantidade de fusíveis exigida no painel para concluir a fase.
+4. Complete novas fases: o mapa, o tema visual, o tamanho e os modificadores mudam.
+
+O contador no alto da tela mostra a fase atual e quantos fusíveis já foram encontrados.
+Ao concluir uma fase, o jogo registra a maior fase alcançada localmente.
+
+### Labirinto e itens
+
+- O labirinto muda enquanto você não o observa. Também pode haver apagões, nos
+  quais várias paredes mudam no escuro.
+- As paredes protegidas por uma marca feita pelo jogador não são movidas nas duas
+  primeiras mudanças seguintes à marca.
+- Nem todas as marcas no cenário foram feitas por você.
+- O giz é limitado e pode ser usado para riscar paredes. Equipá-lo com **2** no PC
+  ou tocando no slot do giz no Android.
+- O fusível é recolhido automaticamente para o inventário. Equipá-lo com **1** no
+  PC ou tocando no slot do fusível no Android.
+- Fases mais avançadas deixam o labirinto maior e mais complexo, reduzem ou
+  alteram a disponibilidade de recursos e adicionam modificadores, como piscadas
+  forçadas, apagões, menos giz e marcas falsas.
 
 ## Menu e configurações
 
-O menu principal tem **Jogar**, **Configurações** e **Sair**. As configurações também aparecem na pausa:
+O menu principal contém **Jogar**, **Configurações** e **Sair**. O mesmo painel de
+configurações aparece durante a pausa da partida:
 
-- Sensibilidade do mouse e do toque
+- Sensibilidade do mouse e do toque (de 0,2 a 3,0)
 - Limite de FPS (até 120; 0 é ilimitado)
 - Mostrar ou esconder o contador de FPS
 - VSync
 
+Na pausa, é possível continuar, encerrar a run com confirmação, voltar ao menu
+principal ou sair do jogo.
+
 ## Controles
 
-| Ação         | PC              | Android                  |
-| ------------ | --------------- | ------------------------ |
-| Andar        | WASD            | Joystick (lado esquerdo) |
-| Olhar        | Mouse           | Arrastar no lado direito |
-| Correr       | Shift           | Botão Correr             |
-| Riscar       | Clique esquerdo | Botão Riscar             |
-| Girar a seta | Rodinha         | Botão Girar              |
-| Item na mão  | 1 fusível, 2 giz | Toque no item            |
-| Interagir    | F ou clique     | Botão Usar               |
-| Pausa        | Esc             | Botão II ou Voltar       |
+| Ação                  | PC                    | Android                        |
+| --------------------- | --------------------- | ------------------------------ |
+| Andar                 | WASD                  | Joystick no lado esquerdo      |
+| Olhar                 | Mouse                 | Arrastar no lado direito       |
+| Correr                | Shift esquerdo        | Botão Correr                   |
+| Riscar                | Clique esquerdo       | Botão Riscar                   |
+| Girar a marca         | Rodinha do mouse      | Botão Girar                    |
+| Equipar/guardar item  | 1 = fusível, 2 = giz  | Toque no slot do item          |
+| Interagir/segurar     | F ou clique esquerdo  | Botão Usar                     |
+| Pausa                 | Esc                   | Botão II no topo ou Voltar     |
 
 ## Download
 
 Baixe na aba [Releases](https://github.com/MOBSAD/backrooms-giz/releases).
 
-- **Windows:** extraia o zip e execute `jogo.exe`.
-- **Linux:** extraia o zip e rode `chmod +x jogo.x86_64 && ./jogo.x86_64`.
-- **Android:** instale o `jogo.apk` e permita apps de fontes desconhecidas.
+- **Windows:** extraia `jogo-windows.zip` e execute `jogo.exe`.
+- **Linux:** extraia `jogo-linux.zip`, torne o binário executável e execute-o:
+  ```bash
+  chmod +x jogo.x86_64
+  ./jogo.x86_64
+  ```
+- **Android:** instale `jogo.apk`. Em dispositivos que bloqueiam fontes
+  desconhecidas, habilite temporariamente a instalação pelo aplicativo usado.
 
 ## Atualizações
 
 Quando existe uma versão mais nova, o menu principal mostra o botão **Nova versão disponível**.
-Ele abre o navegador para baixar o arquivo do seu sistema (precisa de internet).
+Ao tocar nele, o jogo abre o arquivo correspondente à plataforma no GitHub.
+Essa consulta e o download exigem conexão com a internet.
 
-## Rodando pelo código
+## Executar o projeto
 
-Abra o `project.godot` no Godot 4.8 e aperte **F5**.
+Requisitos:
+
+- [Godot Engine 4.8](https://godotengine.org/download/) — uso confirmado pelo
+  projeto e pelas exportações configuradas.
+- Para exportar Android, configure o SDK e os templates Android no Godot.
+
+No editor:
+
+1. Abra a pasta do repositório ou o arquivo `project.godot`.
+2. Selecione a cena `cenas/menu.tscn` já definida como cena principal.
+3. Execute com **F5**.
+
+Os dados locais de configuração e recorde são armazenados no diretório `user://`
+do sistema. Em cada partida, o contador de FPS, o limite de quadros e a
+sensibilidade usam as opções feitas no painel.
+
+## Exportação
+
+O arquivo `export_presets.cfg` já possui presets para Linux, Windows Desktop e
+Android. Os arquivos gerados são escritos em `build/`:
+
+- `build/jogo.x86_64`
+- `build/jogo.exe`
+- `build/jogo.apk`
+
+Para exportar manualmente pelo terminal, use os nomes dos presets configurados:
+
+```bash
+godot --headless --export-release "Linux" build/jogo.x86_64
+godot --headless --export-release "Windows Desktop" build/jogo.exe
+godot --headless --export-release "Android" build/jogo.apk
+```
+
+O script `release.sh` exige uma árvore Git sem alterações, exige que a versão no
+`project.godot` e no preset Android seja a informada, cria os três builds e
+publica os arquivos no GitHub Releases:
+
+```bash
+./release.sh 0.12.0 "Notas desta versão"
+```
+
+Antes de executar o script, tenha commitadas as alterações, esteja autenticado
+pela CLI `gh` e tenha o Godot disponível no `PATH`.
+
+## Estrutura do projeto
+
+- `cenas/` — cenas principais, jogador, itens e lâmpadas
+- `scripts/` — movimento, interação, inventário, geração do mapa, menu e modificadores
+- `texturas/` — modelos 2D e ícones usados pela interface e pelos itens
+- `modelos/` — modelos 3D do giz e do fusível
+- `sons/` — efeitos sonoros
+- `shaders/` — efeitos de parede, piscada, portal e alucinação
+- `export_presets.cfg` — configuração dos builds
+- `release.sh` — exportação e criação da release
+- `CHANGELOG.md` — histórico das versões
 
 ## Feedback
 
-Achou um bug ou tem uma ideia? Abra uma _issue_ ou me chame no Discord.
-Informe a versão (aparece no menu de pausa), a plataforma e a fase.
+Achou um bug ou tem uma ideia? Abra uma [issue](https://github.com/MOBSAD/backrooms-giz/issues).
+Informe a versão exibida no menu e na pausa, a plataforma e a fase em que ocorreu.
 
 ## Créditos
 
 - Desenvolvido por [MOBSAD](https://github.com/MOBSAD)
 - Feito com [Godot Engine](https://godotengine.org)
-- Sons: freesound.org
