@@ -11,12 +11,13 @@ const PainelSaida := preload("res://scripts/painel_saida.gd")
 @export var fusivel_scene: PackedScene
 @export var giz_scene: PackedScene
 @export var quantidade_giz: int = 2
-@export_range(8, 40, 1) var tamanho_maximo: int = 32
+@export_range(8, 40, 1) var tamanho_maximo: int = 18
 @export var lampada_scene: PackedScene
 @export_range(0.0, 0.22) var distorcao: float = 0.2 # 0 = paredes retas
 @onready var transicao: ColorRect = $HUD/Transicao
 @onready var titulo: Label = $HUD/Transicao/Titulo
 
+const SHADER_PAREDE := preload("res://shaders/parede.gdshader")
 const ARQUIVO_RECORDE := "user://recorde.cfg"
 
 const DIRECOES: Array[Vector2i] = [
@@ -74,6 +75,8 @@ var materiais: Dictionary = {}
 var quantidade_fusiveis: int
 var fusiveis_coletados: int = 0
 var terminou: bool = false
+var ultima_mensagem: String = ""
+var tempo_mensagem: float = 0.0
 var mods: Dictionary
 var piscada: CanvasLayer
 var relogio_piscada: Timer
@@ -113,6 +116,17 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not terminou:
 		Estatisticas.tempo += delta
+	atualizar_mensagem(delta)
+
+
+# Toda mensagem nova aparece e some depois de 4 segundos
+func atualizar_mensagem(delta: float) -> void:
+	if mensagem.text != ultima_mensagem:
+		ultima_mensagem = mensagem.text
+		tempo_mensagem = 4.0
+	elif not transicao.visible:
+		tempo_mensagem -= delta
+	mensagem.modulate.a = clampf(tempo_mensagem, 0.0, 1.0)
 
 
 func criar_piscada() -> void:
@@ -169,11 +183,17 @@ func sortear_fase() -> void:
 	# A quantidade de objetivos aumenta aos poucos, sem crescer indefinidamente.
 	quantidade_fusiveis = randi_range(2, mini(3 + fase / 2, 10))
 
-	for nome in ["parede", "chao", "teto"]:
+	for nome in ["chao", "teto"]:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = tema[nome]
 		material.roughness = 0.9
 		materiais[nome] = material
+
+	var parede := ShaderMaterial.new()
+	parede.shader = SHADER_PAREDE
+	parede.set_shader_parameter("cor", tema["parede"])
+	parede.set_shader_parameter("altura", altura_parede)
+	materiais["parede"] = parede
 
 
 func dentro(celula: Vector2i) -> bool:
@@ -330,6 +350,28 @@ func criar_bloco(posicao: Vector3, tamanho: Vector3, material: Material) -> Stat
 	return bloco
 
 
+# Colisão única (sem degraus), mas o visual é dividido em blocos de 2x2 células:
+# o renderizador Mobile só aceita 8 luzes por malha
+func criar_piso(posicao: Vector3, tamanho: Vector3, material: Material) -> void:
+	var piso := criar_bloco(posicao, tamanho, material)
+	(piso.get_child(0) as MeshInstance3D).visible = false
+
+	for y in range(0, altura, 2):
+		for x in range(0, largura, 2):
+			var celulas := Vector2(mini(2, largura - x), mini(2, altura - y))
+			var malha := BoxMesh.new()
+			malha.size = Vector3(celulas.x * tamanho_celula, tamanho.y, celulas.y * tamanho_celula)
+			var visual := MeshInstance3D.new()
+			visual.mesh = malha
+			visual.material_override = material
+			visual.position = Vector3(
+				(x + celulas.x / 2.0 - largura / 2.0) * tamanho_celula,
+				0.0,
+				(y + celulas.y / 2.0 - altura / 2.0) * tamanho_celula
+			)
+			piso.add_child(visual)
+
+
 # Desloca os cantos da grade. Paredes vizinhas usam o mesmo canto, então se encontram
 func gerar_vertices() -> void:
 	var limite := tamanho_celula * distorcao
@@ -353,8 +395,8 @@ func criar_mapa() -> void:
 	gerar_vertices()
 
 	var total := Vector3(largura * tamanho_celula, 0.2, altura * tamanho_celula)
-	criar_bloco(Vector3(0, -0.1, 0), total, materiais["chao"])
-	criar_bloco(Vector3(0, altura_parede + 0.1, 0), total, materiais["teto"])
+	criar_piso(Vector3(0, -0.1, 0), total, materiais["chao"])
+	criar_piso(Vector3(0, altura_parede + 0.1, 0), total, materiais["teto"])
 
 	# Bordas externas (fixas)
 	for x in range(largura):
@@ -395,6 +437,22 @@ func criar_parede(a: Vector3, b: Vector3) -> StaticBody3D:
 	var bloco := criar_bloco(
 		Vector3.ZERO, Vector3(1.0, altura_parede, ESPESSURA), materiais["parede"]
 	)
+
+	# Pontas arredondadas: filhas da malha, então acompanham a parede
+	var ponta := CylinderMesh.new()
+	ponta.top_radius = ESPESSURA / 2.0
+	ponta.bottom_radius = ESPESSURA / 2.0
+	ponta.height = altura_parede
+	ponta.radial_segments = 10
+	ponta.rings = 0
+	ponta.cap_top = false
+	ponta.cap_bottom = false
+	for i in 2:
+		var visual := MeshInstance3D.new()
+		visual.mesh = ponta
+		visual.material_override = materiais["parede"]
+		bloco.get_child(0).add_child(visual)
+
 	ajustar_parede(bloco, a, b)
 	return bloco
 
@@ -402,13 +460,18 @@ func criar_parede(a: Vector3, b: Vector3) -> StaticBody3D:
 # Estica e gira o bloco para ligar dois cantos
 func ajustar_parede(bloco: Node3D, a: Vector3, b: Vector3) -> void:
 	var direcao := b - a
-	# A sobra igual à espessura fecha as frestas nas quinas
-	var tamanho := Vector3(direcao.length() + ESPESSURA, altura_parede, ESPESSURA)
+	var comprimento := direcao.length()
 
 	bloco.position = (a + b) / 2.0 + Vector3(0, altura_parede / 2.0, 0)
 	bloco.rotation.y = atan2(-direcao.z, direcao.x)
-	(bloco.get_child(0) as MeshInstance3D).mesh.size = tamanho
-	(bloco.get_child(1) as CollisionShape3D).shape.size = tamanho
+	# A malha vai de canto a canto; a colisão sobra um pouco para fechar a quina
+	var visual := bloco.get_child(0) as MeshInstance3D
+	visual.mesh.size = Vector3(comprimento, altura_parede, ESPESSURA)
+	(bloco.get_child(1) as CollisionShape3D).shape.size = Vector3(
+		comprimento + ESPESSURA, altura_parede, ESPESSURA
+	)
+	(visual.get_child(0) as Node3D).position.x = -comprimento / 2.0
+	(visual.get_child(1) as Node3D).position.x = comprimento / 2.0
 
 	# Marcas levadas para uma parede menor não podem sobrar para fora
 	var limite := maxf(0.0, direcao.length() / 2.0 - 0.35)
@@ -447,6 +510,10 @@ func criar_luzes() -> void:
 		luz.light_color = tema["luz"]
 		luz.light_energy = randf_range(0.6, 1.3)
 		luz.omni_range = tamanho_celula * 1.3
+		# Lâmpadas distantes se apagam aos poucos e não custam nada
+		luz.distance_fade_enabled = true
+		luz.distance_fade_begin = maxf(25.0, tamanho_celula * 5.0)
+		luz.distance_fade_length = tamanho_celula
 		add_child(luz)
 
 
@@ -559,7 +626,7 @@ func abrir_fase() -> void:
 	transicao.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	titulo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	titulo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	
 	var jogador := get_tree().get_first_node_in_group("player")
 	jogador.set_physics_process(false)
@@ -569,7 +636,7 @@ func abrir_fase() -> void:
 	transicao.show()
 
 	var tween := create_tween()
-	tween.tween_interval(1.5)
+	tween.tween_interval(2.2)
 	tween.tween_property(transicao, "modulate:a", 0.0, 1.0)
 	tween.tween_callback(transicao.hide)
 	tween.tween_callback(jogador.set_physics_process.bind(true))

@@ -9,6 +9,20 @@ func _ready() -> void:
 	if zumbido.stream:
 		zumbido.play(randf() * zumbido.stream.get_length())
 
+	# Só toca o zumbido das lâmpadas próximas
+	var relogio := Timer.new()
+	relogio.wait_time = randf_range(0.4, 0.6)
+	relogio.autostart = true
+	relogio.timeout.connect(atualizar_zumbido)
+	add_child(relogio)
+	zumbido.stream_paused = true
+
+
+func atualizar_zumbido() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var perto := camera != null and global_position.distance_to(camera.global_position) < 12.0
+	zumbido.stream_paused = not (visible and perto) # o silêncio faz parte do susto
+
 
 func piscar(duracao: float = 3.0) -> void:
 	var energia := light_energy
@@ -24,4 +38,4 @@ func piscar(duracao: float = 3.0) -> void:
 
 func ligar(acesa: bool) -> void:
 	visible = acesa
-	zumbido.stream_paused = not acesa # o silêncio faz parte do susto
+	atualizar_zumbido()

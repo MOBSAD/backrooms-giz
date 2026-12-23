@@ -7,11 +7,12 @@ var progresso: float = 0.0
 var segurando: bool = false
 var aviso := Label.new()
 var barra := ProgressBar.new()
-var itens := Label.new()
 var toque: bool = DisplayServer.is_touchscreen_available()
 
 @onready var player: CharacterBody3D = get_parent().get_node("Player")
 @onready var inventario: Node = player.get_node("Inventario")
+@onready var slot_fusivel: Control = get_parent().get_node("HUD/Itens/SlotFusivel")
+@onready var slot_giz: Control = get_parent().get_node("HUD/Itens/SlotGiz")
 
 
 func _ready() -> void:
@@ -24,6 +25,17 @@ func _ready() -> void:
 		clique.button_index = MOUSE_BUTTON_LEFT
 		InputMap.action_add_event("interagir", clique)
 	criar_interface()
+	carregar_icone(slot_fusivel, "fusivel")
+	carregar_icone(slot_giz, "giz")
+
+
+# Usa a imagem de texturas/imagens, se existir; senão fica o ícone da cena
+func carregar_icone(slot: Control, nome: String) -> void:
+	for extensao in ["png", "webp", "jpg", "svg"]:
+		var caminho := "res://texturas/imagens/%s.%s" % [nome, extensao]
+		if ResourceLoader.exists(caminho):
+			(slot.get_node("Linha/Icone") as TextureRect).texture = load(caminho)
+			return
 
 
 func criar_interface() -> void:
@@ -31,11 +43,11 @@ func criar_interface() -> void:
 	camada.layer = 2
 	add_child(camada)
 
-	for controle in [aviso, barra, itens]:
+	for controle in [aviso, barra]:
 		camada.add_child(controle)
 		controle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	for rotulo in [aviso, itens]:
+	for rotulo in [aviso]:
 		rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		rotulo.add_theme_color_override("font_outline_color", Color.BLACK)
 		rotulo.add_theme_constant_override("outline_size", 8)
@@ -65,11 +77,14 @@ func _process(delta: float) -> void:
 		if segurando:
 			avancar(delta)
 
-	var marcado := ["  ", "  "]
-	marcado[inventario.selecionado] = "> "
-	itens.text = "%s[1] Fusível x%d      %s[2] Giz x%d" % [
-		marcado[0], inventario.fusiveis, marcado[1], inventario.giz
-	]
+	atualizar_slot(slot_fusivel, inventario.fusiveis)
+	atualizar_slot(slot_giz, inventario.giz)
+
+
+# Slot vazio fica apagado
+func atualizar_slot(slot: Control, quantidade: int) -> void:
+	(slot.get_node("Linha/Qtd") as Label).text = str(quantidade)
+	slot.modulate.a = 1.0 if quantidade > 0 else 0.4
 
 
 func avancar(delta: float) -> void:
@@ -98,8 +113,6 @@ func posicionar() -> void:
 	aviso.position = Vector2(tela.x / 2.0 - 300, tela.y * 0.6)
 	barra.size = Vector2(240, 16)
 	barra.position = Vector2(tela.x / 2.0 - 120, tela.y * 0.6 + 80)
-	itens.size = Vector2(600, 40)
-	itens.position = Vector2(tela.x / 2.0 - 300, tela.y - 50)
 
 
 # O objeto mais centralizado, perto e sem parede no meio

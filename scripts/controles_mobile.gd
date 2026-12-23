@@ -27,13 +27,23 @@ func _ready() -> void:
 
 func posicoes() -> Dictionary:
 	var t := get_viewport_rect().size
-	return {
+	var lista := {
 		"Riscar": t - Vector2(110, 110),
 		"Correr": t - Vector2(260, 90),
 		"Girar": t - Vector2(90, 260),
 		"Usar": t - Vector2(240, 230),
-		"Item": t - Vector2(90, 410),
 	}
+
+	# "Usar" só aparece quando há algo para interagir
+	var main := get_parent()
+	if not (main.interacao and main.interacao.alvo):
+		lista.erase("Usar")
+	return lista
+
+
+func _process(_delta: float) -> void:
+	if visible:
+		queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
@@ -77,8 +87,6 @@ func apertar(nome: String) -> void:
 			Input.action_press("correr")
 		"Usar":
 			Input.action_press("interagir")
-		"Item":
-			player.get_node("Inventario").alternar_item()
 
 
 func soltar(dedo: int) -> void:

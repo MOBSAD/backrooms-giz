@@ -8,6 +8,8 @@ var fundo: ColorRect
 var botao_toque: Label
 var texto_sensi: Label
 var caixa_opcoes: VBoxContainer
+var botao_encerrar: Button
+var confirmando: bool = false
 var caixa_fim: VBoxContainer
 var texto_fim: Label
 var tem_toque: bool = DisplayServer.is_touchscreen_available()
@@ -69,7 +71,7 @@ func criar_interface() -> void:
 
 
 	criar_botao(caixa, "Continuar", alternar)
-	criar_botao(caixa, "Encerrar run", encerrar_run)
+	botao_encerrar = criar_botao(caixa, "Encerrar run", encerrar_run)
 	criar_botao(caixa, "Sair", get_tree().quit)
 	var versao := Label.new()
 	versao.text = "v%s" % ProjectSettings.get_setting("application/config/version")
@@ -89,24 +91,37 @@ func criar_interface() -> void:
 
 
 func encerrar_run() -> void:
+	# O primeiro toque só pede confirmação
+	if not confirmando:
+		confirmando = true
+		botao_encerrar.text = "Toque de novo para encerrar"
+		return
 	var main := get_parent()
 	texto_fim.text = main.Estatisticas.resumo(main.fase, main.recorde_atual())
 	caixa_opcoes.hide()
 	caixa_fim.show()
 
 
-func criar_botao(pai: Node, texto: String, acao: Callable) -> void:
+func criar_botao(pai: Node, texto: String, acao: Callable) -> Button:
 	var botao := Button.new()
 	botao.text = texto
 	botao.custom_minimum_size = Vector2(320, 60)
 	botao.pressed.connect(acao)
 	pai.add_child(botao)
+	return botao
 
 
 func aplicar_sensibilidade(valor: float) -> void:
 	sensibilidade = valor
 	player.sensibilidade_mouse = sensi_base * valor
 	texto_sensi.text = "Sensibilidade: %.1f" % valor
+	salvar() # salva na hora, mesmo que saia direto pelo menu
+
+
+func salvar() -> void:
+	var config := ConfigFile.new()
+	config.set_value("controles", "sensibilidade", sensibilidade)
+	config.save(ARQUIVO)
 
 
 func area_pausa() -> Rect2:
@@ -149,10 +164,9 @@ func alternar() -> void:
 			soltar_controles()
 			controles.visible = not pausar
 
-	if not pausar:
-		var config := ConfigFile.new()
-		config.set_value("controles", "sensibilidade", sensibilidade)
-		config.save(ARQUIVO)
+	# Fechar o menu cancela a confirmação
+	confirmando = false
+	botao_encerrar.text = "Encerrar run"
 
 
 # Evita que o joystick ou a corrida fiquem presos

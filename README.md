@@ -23,7 +23,6 @@ Encontre os fusíveis e ache a saída de um labirinto que **muda quando você n�
 | Riscar       | Clique esquerdo | Botão Riscar             |
 | Girar a seta | Rodinha         | Botão Girar              |
 | Interagir    | F ou clique     | Botão Usar               |
-| Itens        | 1 e 2           | Botão Item               |
 | Pausa        | Esc             | Botão II ou Voltar       |
 
 ## Download

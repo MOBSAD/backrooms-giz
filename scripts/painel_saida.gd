@@ -41,14 +41,12 @@ func atualizar() -> void:
 func texto(inventario: Node) -> String:
 	if inventario.fusiveis == 0:
 		return "painel da saída (sem fusíveis)"
-	if inventario.selecionado != inventario.FUSIVEL:
-		return "selecione o fusível (1)"
 	return "colocar fusíveis"
 
 
 func tempo() -> float:
 	var inventario: Node = main.get_node("Player/Inventario")
-	if inventario.fusiveis == 0 or inventario.selecionado != inventario.FUSIVEL:
+	if inventario.fusiveis == 0:
 		return -1.0
 	return 3.0
 

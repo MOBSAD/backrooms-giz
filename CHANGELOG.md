@@ -1,5 +1,21 @@
 # Mudanças
 
+## 0.9.1
+
+- Inventário com ícones
+- Novos modelos low-poly de giz e fusível
+- Fusíveis vão para o painel sem precisar selecionar
+- Botão Usar só aparece quando dá para interagir
+- Mensagens somem sozinhas e título da fase no centro
+- Confirmação ao encerrar a run; sensibilidade salva na hora
+- Chão e teto iluminados corretamente no Android
+- Mapas menores (até 18x18) e menos custo com lâmpadas distantes
+
+## 0.9.0
+
+- Quinas das paredes sem pontas sobrando
+- Paredes com papel de parede, manchas e rodapé
+
 ## 0.8.0
 
 - Interação para pegar itens e inventário

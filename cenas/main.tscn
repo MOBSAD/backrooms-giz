@@ -15,6 +15,24 @@
 [ext_resource type="AudioStream" uid="uid://5osuaiexhnvl" path="res://sons/collect.ogg" id="12_dg77c"]
 [ext_resource type="Script" uid="uid://kmww2005rud8" path="res://scripts/controles_mobile.gd" id="13_g6klm"]
 [ext_resource type="Script" uid="uid://dvqlr6frfhpc8" path="res://scripts/menu_pausa.gd" id="14_klgsu"]
+[ext_resource type="Texture2D" path="res://texturas/icone_fusivel.svg" id="20_fus"]
+[ext_resource type="Texture2D" path="res://texturas/icone_giz.svg" id="21_giz"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_slot"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+bg_color = Color(0, 0, 0, 0.55)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 0.25)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_kek77"]
 
@@ -38,7 +56,7 @@ script = ExtResource("1_1bvp3")
 fusivel_scene = ExtResource("5_lquwl")
 giz_scene = ExtResource("3_7mycd")
 quantidade_giz = 5
-tamanho_maximo = 40
+tamanho_maximo = 18
 lampada_scene = ExtResource("4_4c57u")
 distorcao = null
 
@@ -80,8 +98,67 @@ layout_mode = 2
 [node name="Mensagem" type="Label" parent="HUD/VBoxContainer" unique_id=1298018260]
 layout_mode = 2
 
-[node name="LabelGiz" type="Label" parent="HUD/VBoxContainer" unique_id=904463747]
+[node name="Itens" type="HBoxContainer" parent="HUD"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -130.0
+offset_top = -88.0
+offset_right = 130.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="SlotFusivel" type="PanelContainer" parent="HUD/Itens"]
 layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
+
+[node name="Linha" type="HBoxContainer" parent="HUD/Itens/SlotFusivel"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Icone" type="TextureRect" parent="HUD/Itens/SlotFusivel/Linha"]
+custom_minimum_size = Vector2(56, 56)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("20_fus")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Qtd" type="Label" parent="HUD/Itens/SlotFusivel/Linha"]
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "0"
+
+[node name="SlotGiz" type="PanelContainer" parent="HUD/Itens"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
+
+[node name="Linha" type="HBoxContainer" parent="HUD/Itens/SlotGiz"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Icone" type="TextureRect" parent="HUD/Itens/SlotGiz/Linha"]
+custom_minimum_size = Vector2(56, 56)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("21_giz")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Qtd" type="Label" parent="HUD/Itens/SlotGiz/Linha"]
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "0"
 
 [node name="Transicao" type="ColorRect" parent="HUD" unique_id=1304941681]
 anchors_preset = 15

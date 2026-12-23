@@ -58,12 +58,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			angulo += PI / 4
 
 
-# Giz na mão e nada para interagir na mira
+# Tem giz e nada para interagir na mira
 func pode_riscar() -> bool:
 	var main := get_tree().get_first_node_in_group("main")
 	if main.interacao and main.interacao.alvo:
 		return false
-	return inventario.selecionado == inventario.GIZ and inventario.giz > 0
+	return inventario.giz > 0
 
 
 # Usado pelo preview e pela marca, para os dois ficarem iguais
