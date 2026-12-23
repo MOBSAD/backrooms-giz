@@ -7,11 +7,21 @@ Encontre os fusíveis e ache a saída de um labirinto que **muda quando você n�
 
 ## Como jogar
 
+- Segure o item antes de usar: giz para riscar, fusível para o painel.
 - Pegue os fusíveis e segure o botão de interação por 3 segundos no painel da saída.
 - Pegue giz pelo caminho e marque o chão e as paredes.
 - Uma parede riscada por você fica travada por 2 mudanças.
 - Quando as luzes piscarem, o labirinto vai mudar.
 - Nem toda marca foi feita por você.
+
+## Menu e configurações
+
+O menu principal tem **Jogar**, **Configurações** e **Sair**. As configurações também aparecem na pausa:
+
+- Sensibilidade do mouse e do toque
+- Limite de FPS (até 120; 0 é ilimitado)
+- Mostrar ou esconder o contador de FPS
+- VSync
 
 ## Controles
 
@@ -33,6 +43,11 @@ Baixe na aba [Releases](https://github.com/MOBSAD/backrooms-giz/releases).
 - **Windows:** extraia o zip e execute `jogo.exe`.
 - **Linux:** extraia o zip e rode `chmod +x jogo.x86_64 && ./jogo.x86_64`.
 - **Android:** instale o `jogo.apk` e permita apps de fontes desconhecidas.
+
+## Atualizações
+
+Quando existe uma versão mais nova, o menu principal mostra o botão **Nova versão disponível**.
+Ele abre o navegador para baixar o arquivo do seu sistema (precisa de internet).
 
 ## Rodando pelo código
 
