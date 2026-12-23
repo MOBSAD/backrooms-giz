@@ -11,10 +11,14 @@ config_version=5
 [application]
 
 config/name="backrooms"
-config/version="0.9.1"
-run/main_scene="res://cenas/main.tscn"
+config/version="0.10.0"
+run/main_scene="res://cenas/menu.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://icon.svg"
+
+[autoload]
+
+Config="*res://scripts/config.gd"
 
 [display]
 

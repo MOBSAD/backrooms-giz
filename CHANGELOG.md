@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.10.0
+
+- Menu principal com Jogar, Configurações e Sair
+- Contador de FPS (pode ser desligado)
+- Limitador de FPS até 120 (0 = ilimitado)
+- Botão para voltar ao menu pela pausa
+
 ## 0.9.1
 
 - Inventário com ícones

@@ -1,12 +1,8 @@
 extends CanvasLayer
 
-const ARQUIVO := "user://config.cfg"
-
-var sensibilidade: float = 1.0 # multiplicador, vale para mouse e toque
 var sensi_base: float
 var fundo: ColorRect
 var botao_toque: Label
-var texto_sensi: Label
 var caixa_opcoes: VBoxContainer
 var botao_encerrar: Button
 var confirmando: bool = false
@@ -24,12 +20,8 @@ func _ready() -> void:
 	get_tree().quit_on_go_back = false # o "voltar" do Android abre o menu
 
 	sensi_base = player.sensibilidade_mouse
-	var config := ConfigFile.new()
-	if config.load(ARQUIVO) == OK:
-		sensibilidade = config.get_value("controles", "sensibilidade", 1.0)
-
 	criar_interface()
-	aplicar_sensibilidade(sensibilidade)
+	aplicar_sensibilidade()
 
 
 func criar_interface() -> void:
@@ -52,26 +44,14 @@ func criar_interface() -> void:
 	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var caixa := VBoxContainer.new()
-	caixa.add_theme_constant_override("separation", 20)
+	caixa.add_theme_constant_override("separation", 8)
 	centro.add_child(caixa)
 
-	texto_sensi = Label.new()
-	texto_sensi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caixa.add_child(texto_sensi)
-
-	var barra := HSlider.new()
-	barra.min_value = 0.2
-	barra.max_value = 3.0
-	barra.step = 0.1
-	barra.value = sensibilidade
-	barra.custom_minimum_size = Vector2(320, 40)
-	barra.value_changed.connect(aplicar_sensibilidade)
-	caixa.add_child(barra)
-	
-
+	Config.criar_opcoes(caixa, aplicar_sensibilidade)
 
 	criar_botao(caixa, "Continuar", alternar)
 	botao_encerrar = criar_botao(caixa, "Encerrar run", encerrar_run)
+	criar_botao(caixa, "Menu principal", ir_ao_menu)
 	criar_botao(caixa, "Sair", get_tree().quit)
 	var versao := Label.new()
 	versao.text = "v%s" % ProjectSettings.get_setting("application/config/version")
@@ -87,6 +67,7 @@ func criar_interface() -> void:
 	texto_fim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caixa_fim.add_child(texto_fim)
 	criar_botao(caixa_fim, "Nova run", func(): get_parent().nova_run())
+	criar_botao(caixa_fim, "Menu principal", ir_ao_menu)
 	criar_botao(caixa_fim, "Sair", get_tree().quit)
 
 
@@ -111,17 +92,13 @@ func criar_botao(pai: Node, texto: String, acao: Callable) -> Button:
 	return botao
 
 
-func aplicar_sensibilidade(valor: float) -> void:
-	sensibilidade = valor
-	player.sensibilidade_mouse = sensi_base * valor
-	texto_sensi.text = "Sensibilidade: %.1f" % valor
-	salvar() # salva na hora, mesmo que saia direto pelo menu
+func aplicar_sensibilidade() -> void:
+	player.sensibilidade_mouse = sensi_base * Config.sensibilidade
 
 
-func salvar() -> void:
-	var config := ConfigFile.new()
-	config.set_value("controles", "sensibilidade", sensibilidade)
-	config.save(ARQUIVO)
+func ir_ao_menu() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://cenas/menu.tscn")
 
 
 func area_pausa() -> Rect2:
