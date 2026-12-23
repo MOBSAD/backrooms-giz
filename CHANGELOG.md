@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.11.2
+
+- Giz só risca quando está na mão
+- Fusíveis só vão para o painel com o fusível na mão
+- Teclas 1 e 2 (ou toque no item) escolhem o que segurar
+
 ## 0.11.1
 
 - HUD afastado das bordas e do recorte da câmera

@@ -5,6 +5,8 @@ const ALCANCE := 2.6
 var alvo: Node3D
 var progresso: float = 0.0
 var segurando: bool = false
+var estilo_normal: StyleBox
+var estilo_mao: StyleBoxFlat
 var aviso := Label.new()
 var barra := ProgressBar.new()
 var toque: bool = DisplayServer.is_touchscreen_available()
@@ -16,6 +18,10 @@ var toque: bool = DisplayServer.is_touchscreen_available()
 
 
 func _ready() -> void:
+	estilo_normal = slot_giz.get_theme_stylebox("panel")
+	estilo_mao = estilo_normal.duplicate()
+	estilo_mao.border_color = Color(1.0, 0.85, 0.3)
+	estilo_mao.set_border_width_all(4)
 	if not InputMap.has_action("interagir"):
 		InputMap.add_action("interagir")
 		var tecla := InputEventKey.new()
@@ -70,6 +76,9 @@ func _process(delta: float) -> void:
 		var tecla := "Usar" if toque else "F / clique"
 		var verbo := "Segure" if alvo.tempo() > 0.0 else "Aperte"
 		aviso.text = "Interagir: %s\n%s %s" % [alvo.texto(inventario), verbo, tecla]
+		if alvo.tempo() < 0.0:
+			aviso.text = alvo.texto(inventario)
+			cancelar()
 		if Input.is_action_just_pressed("interagir"):
 			segurando = true
 		if not Input.is_action_pressed("interagir"):
@@ -77,14 +86,39 @@ func _process(delta: float) -> void:
 		if segurando:
 			avancar(delta)
 
-	atualizar_slot(slot_fusivel, inventario.fusiveis)
-	atualizar_slot(slot_giz, inventario.giz)
+	atualizar_slot(slot_fusivel, inventario.fusiveis, inventario.mao == inventario.FUSIVEL)
+	atualizar_slot(slot_giz, inventario.giz, inventario.mao == inventario.GIZ)
 
 
-# Slot vazio fica apagado
-func atualizar_slot(slot: Control, quantidade: int) -> void:
+# Teclas 1 e 2 no PC
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	match event.physical_keycode:
+		KEY_1:
+			inventario.equipar(inventario.FUSIVEL)
+		KEY_2:
+			inventario.equipar(inventario.GIZ)
+
+
+# No celular, toca no quadrado do item
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventScreenTouch and event.pressed):
+		return
+	if slot_fusivel.get_global_rect().has_point(event.position):
+		inventario.equipar(inventario.FUSIVEL)
+	elif slot_giz.get_global_rect().has_point(event.position):
+		inventario.equipar(inventario.GIZ)
+	else:
+		return
+	get_viewport().set_input_as_handled() # não mexe o joystick nem a câmera
+
+
+# Slot vazio fica apagado; o que está na mão ganha borda amarela
+func atualizar_slot(slot: Control, quantidade: int, na_mao: bool) -> void:
 	(slot.get_node("Linha/Qtd") as Label).text = str(quantidade)
-	slot.modulate.a = 1.0 if quantidade > 0 else 0.4
+	slot.modulate.a = 1.0 if quantidade > 0 or na_mao else 0.4
+	slot.add_theme_stylebox_override("panel", estilo_mao if na_mao else estilo_normal)
 
 
 func avancar(delta: float) -> void:
