@@ -31,6 +31,8 @@ func posicoes() -> Dictionary:
 		"Riscar": t - Vector2(110, 110),
 		"Correr": t - Vector2(260, 90),
 		"Girar": t - Vector2(90, 260),
+		"Usar": t - Vector2(240, 230),
+		"Item": t - Vector2(90, 410),
 	}
 
 
@@ -73,11 +75,17 @@ func apertar(nome: String) -> void:
 			riscador.angulo += PI / 4
 		"Correr":
 			Input.action_press("correr")
+		"Usar":
+			Input.action_press("interagir")
+		"Item":
+			player.get_node("Inventario").alternar_item()
 
 
 func soltar(dedo: int) -> void:
 	if botoes.get(dedo) == "Correr":
 		Input.action_release("correr")
+	elif botoes.get(dedo) == "Usar":
+		Input.action_release("interagir")
 	botoes.erase(dedo)
 
 	if dedo == dedo_mover:
@@ -121,6 +129,6 @@ func _draw() -> void:
 
 # Não deixa ações presas quando a fase recarrega
 func _exit_tree() -> void:
-	for acao in ["mover_cima", "mover_baixo", "mover_esquerda", "mover_direita", "correr"]:
+	for acao in ["mover_cima", "mover_baixo", "mover_esquerda", "mover_direita", "correr", "interagir"]:
 		if InputMap.has_action(acao):
 			Input.action_release(acao)

@@ -7,7 +7,7 @@ Encontre os fusíveis e ache a saída de um labirinto que **muda quando você n�
 
 ## Como jogar
 
-- Colete todos os fusíveis e vá até a saída verde.
+- Pegue os fusíveis e segure o botão de interação por 3 segundos no painel da saída.
 - Pegue giz pelo caminho e marque o chão e as paredes.
 - Uma parede riscada por você fica travada por 2 mudanças.
 - Quando as luzes piscarem, o labirinto vai mudar.
@@ -22,6 +22,8 @@ Encontre os fusíveis e ache a saída de um labirinto que **muda quando você n�
 | Correr       | Shift           | Botão Correr             |
 | Riscar       | Clique esquerdo | Botão Riscar             |
 | Girar a seta | Rodinha         | Botão Girar              |
+| Interagir    | F ou clique     | Botão Usar               |
+| Itens        | 1 e 2           | Botão Item               |
 | Pausa        | Esc             | Botão II ou Voltar       |
 
 ## Download

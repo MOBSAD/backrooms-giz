@@ -38,7 +38,7 @@ func _process(_delta: float) -> void:
 	if preview == null:
 		return
 
-	preview.visible = is_colliding() and inventario.giz > 0
+	preview.visible = is_colliding() and pode_riscar()
 	if preview.visible:
 		preview.global_transform = calcular_transform()
 
@@ -58,6 +58,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			angulo += PI / 4
 
 
+# Giz na mão e nada para interagir na mira
+func pode_riscar() -> bool:
+	var main := get_tree().get_first_node_in_group("main")
+	if main.interacao and main.interacao.alvo:
+		return false
+	return inventario.selecionado == inventario.GIZ and inventario.giz > 0
+
+
 # Usado pelo preview e pela marca, para os dois ficarem iguais
 func calcular_transform() -> Transform3D:
 	var normal := get_collision_normal()
@@ -75,7 +83,7 @@ func calcular_transform() -> Transform3D:
 
 func riscar() -> void:
 	force_raycast_update()
-	if preview == null or not is_colliding():
+	if preview == null or not is_colliding() or not pode_riscar():
 		return
 	if not inventario.usar_giz():
 		return

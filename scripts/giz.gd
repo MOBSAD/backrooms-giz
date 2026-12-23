@@ -4,14 +4,17 @@ extends Area3D
 
 
 func _ready() -> void:
-	body_entered.connect(_ao_entrar)
+	add_to_group("interagivel")
 
 
-func _ao_entrar(body: Node3D) -> void:
-	if not body.is_in_group("player"):
-		return
+func texto(_inventario: Node) -> String:
+	return "pegar giz"
 
-	var inventario := body.get_node_or_null("Inventario")
-	if inventario:
-		inventario.adicionar_giz(usos)
-		queue_free()
+
+func tempo() -> float:
+	return 0.0
+
+
+func interagir(inventario: Node) -> void:
+	inventario.adicionar_giz(usos)
+	queue_free()

@@ -4,6 +4,9 @@ const Modificadores := preload("res://scripts/modificadores.gd")
 const Estatisticas := preload("res://scripts/estatisticas.gd")
 const Decoracao := preload("res://scripts/decoracao.gd")
 const Piscada := preload("res://scripts/piscada.gd")
+const Sistemas := preload("res://scripts/sistemas.gd")
+const Interacao := preload("res://scripts/interacao.gd")
+const PainelSaida := preload("res://scripts/painel_saida.gd")
 
 @export var fusivel_scene: PackedScene
 @export var giz_scene: PackedScene
@@ -74,6 +77,7 @@ var terminou: bool = false
 var mods: Dictionary
 var piscada: CanvasLayer
 var relogio_piscada: Timer
+var interacao: Node
 var paredes: Dictionary = {} # paredes internas, que podem mudar
 var vertices: Dictionary = {} # cantos da grade, deslocados para criar ângulos
 
@@ -89,7 +93,7 @@ func _ready() -> void:
 	gerar_labirinto()
 	aplicar_layout()
 	inicio = Vector2i(randi() % largura, randi() % altura)
-	saida_celula = celula_mais_distante(inicio)
+	saida_celula = celula_da_saida()
 	criar_ambiente()
 	criar_mapa()
 	criar_luzes()
@@ -100,6 +104,9 @@ func _ready() -> void:
 	criar_saida()
 	Decoracao.espalhar(self)
 	criar_piscada()
+	add_child(Sistemas.new())
+	interacao = Interacao.new()
+	add_child(interacao)
 	abrir_fase()
 
 
@@ -490,47 +497,61 @@ func criar_giz() -> void:
 	espalhar(giz_scene, maxi(1, roundi(quantidade_giz * mods["giz"])), 0.3)
 
 
+# A célula da borda com o caminho mais longo até o início
+func celula_da_saida() -> Vector2i:
+	var visitadas := {inicio: true}
+	var fila: Array[Vector2i] = [inicio]
+	var ultima := inicio
+
+	while not fila.is_empty():
+		var atual: Vector2i = fila.pop_front()
+		var borda := atual.x == 0 or atual.y == 0 or atual.x == largura - 1 or atual.y == altura - 1
+		if borda:
+			ultima = atual
+		for direcao in passagens[atual]:
+			if not visitadas.has(atual + direcao):
+				visitadas[atual + direcao] = true
+				fila.append(atual + direcao)
+
+	return ultima
+
+
+# Painel preso numa parede externa, que nunca muda de lugar
 func criar_saida() -> void:
-	var saida := Area3D.new()
-	saida.position = posicao_centro(saida_celula) + Vector3(0, 1.0, 0)
-	saida.body_entered.connect(_ao_entrar_na_saida)
-
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.1, 1.0, 0.3)
-	material.emission_enabled = true
-	material.emission = material.albedo_color
-
-	var malha := BoxMesh.new()
-	malha.size = Vector3(1.5, 2.0, 0.3)
-	var visual := MeshInstance3D.new()
-	visual.mesh = malha
-	visual.material_override = material
-	saida.add_child(visual)
-
-	var forma := BoxShape3D.new()
-	forma.size = Vector3(2.0, 2.5, 2.0)
-	var colisao := CollisionShape3D.new()
-	colisao.shape = forma
-	saida.add_child(colisao)
-
-	var letreiro := Label3D.new()
-	letreiro.text = "SAIDA"
-	letreiro.position = Vector3(0, 1.3, 0)
-	letreiro.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	saida.add_child(letreiro)
-
-	add_child(saida)
-
-
-func _ao_entrar_na_saida(body: Node3D) -> void:
-	if terminou or not body.is_in_group("player"):
-		return
-
-	if fusiveis_coletados >= quantidade_fusiveis:
-		terminou = true
-		fechar_fase()
+	var c := saida_celula
+	var a: Vector3
+	var b: Vector3
+	if c.y == 0:
+		a = vertices[c]
+		b = vertices[c + Vector2i(1, 0)]
+	elif c.y == altura - 1:
+		a = vertices[c + Vector2i(0, 1)]
+		b = vertices[c + Vector2i.ONE]
+	elif c.x == 0:
+		a = vertices[c]
+		b = vertices[c + Vector2i(0, 1)]
 	else:
-		mensagem.text = "Faltam fusíveis: %d" % (quantidade_fusiveis - fusiveis_coletados)
+		a = vertices[c + Vector2i(1, 0)]
+		b = vertices[c + Vector2i.ONE]
+
+	var meio := (a + b) / 2.0
+	var normal := (b - a).cross(Vector3.UP).normalized()
+	if normal.dot(posicao_centro(c) - meio) < 0.0:
+		normal = -normal
+
+	var painel := PainelSaida.new()
+	painel.transform = Transform3D(
+		Basis.looking_at(-normal),
+		meio + normal * (ESPESSURA / 2.0 + 0.07) + Vector3(0, 1.3, 0)
+	)
+	add_child(painel)
+
+
+func concluir_fase() -> void:
+	if terminou:
+		return
+	terminou = true
+	fechar_fase()
 
 
 # Começa preto com o nome da fase e clareia
@@ -585,7 +606,7 @@ func coletar_fusivel() -> void:
 	atualizar_contador()
 
 	if fusiveis_coletados >= quantidade_fusiveis:
-		mensagem.text = "Todos os fusíveis encontrados. Vá até a saída."
+		mensagem.text = "Todos os fusíveis encontrados. Leve até o painel na parede."
 
 
 func atualizar_contador() -> void:

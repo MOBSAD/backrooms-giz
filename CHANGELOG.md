@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.8.0
+
+- Interação para pegar itens e inventário
+- Painel de fusíveis na parede da saída
+- Portas raras que levam a alucinações
+- Câmeras falsas e luzes de emergência
+
 ## 0.7.0
 
 - Piscadas forçadas: o labirinto muda de olhos fechados

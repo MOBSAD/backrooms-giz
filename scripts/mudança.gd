@@ -7,6 +7,11 @@ extends Node
 
 var avisando: bool = false
 
+signal labirinto_mudou(abertas: Array)
+signal apagao_comecou
+
+var abertas: Array = [] # paredes abertas na mudança atual
+
 @onready var main = get_parent()
 @onready var intervalo: Timer = $Intervalo
 @onready var som: AudioStreamPlayer3D = $SomArrasto
@@ -50,6 +55,7 @@ func apagao() -> void:
 	ambiente.fog_light_energy = neblina * 0.5
 	get_tree().call_group("lampadas", "ligar", false)
 	main.mensagem.text = "As luzes caíram."
+	apagao_comecou.emit()
 
 	# "false" faz o tempo parar junto com a pausa
 	await get_tree().create_timer(duracao_apagao / 2.0, false).timeout
@@ -61,6 +67,7 @@ func apagao() -> void:
 			mudou = true
 	if mudou and som.stream:
 		som.play()
+	avisar_mudanca()
 
 	await get_tree().create_timer(duracao_apagao / 2.0, false).timeout
 
@@ -84,8 +91,16 @@ func travada(bloco: Node) -> bool:
 
 # Chamada com os olhos fechados: até paredes na frente podem mudar
 func mudar_no_escuro() -> void:
-	if trocar_parede(get_viewport().get_camera_3d(), true) and som.stream:
-		som.play()
+	if trocar_parede(get_viewport().get_camera_3d(), true):
+		if som.stream:
+			som.play()
+		avisar_mudanca()
+
+
+func avisar_mudanca() -> void:
+	if not abertas.is_empty():
+		labirinto_mudou.emit(abertas.duplicate())
+		abertas.clear()
 
 
 func mudar() -> void:
@@ -100,6 +115,7 @@ func mudar() -> void:
 
 	if mudou and som.stream:
 		som.play()
+	avisar_mudanca()
 
 
 # Abre uma parede e a leva para outra passagem
@@ -127,6 +143,7 @@ func trocar_parede(camera: Camera3D, no_escuro: bool = false) -> bool:
 			main.paredes[nova] = bloco
 			main.posicionar_parede(bloco, nova)
 			som.global_position = bloco.global_position
+			abertas.append(antiga)
 			return true
 		ligar(nova, true) # isolaria alguma área, desfaz
 
