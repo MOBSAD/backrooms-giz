@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.10.2
+
+- Corrige os círculos (faixas de cor) na iluminação
+
 ## 0.10.1
 
 - Remove a placa branca que aparecia sobre o chão
