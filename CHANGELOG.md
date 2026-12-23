@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.10.1
+
+- Remove a placa branca que aparecia sobre o chão
+
 ## 0.10.0
 
 - Menu principal com Jogar, Configurações e Sair
