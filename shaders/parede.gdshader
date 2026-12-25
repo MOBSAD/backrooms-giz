@@ -3,6 +3,7 @@ shader_type spatial;
 // Papel de parede, rodapé e sujeira calculados pela posição no mundo (sem textura)
 uniform vec4 cor : source_color = vec4(0.75, 0.66, 0.3, 1.0);
 uniform float altura = 3.0;
+uniform sampler2D tex_ruido : repeat_enable, filter_linear_mipmap;
 
 varying vec3 pos_mundo;
 varying vec3 normal_mundo;
@@ -12,17 +13,9 @@ void vertex() {
 	normal_mundo = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 
-float aleatorio(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
+// Ruído lido de uma textura pequena: bem mais barato que calcular
 float ruido(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
-	return mix(
-		mix(aleatorio(i), aleatorio(i + vec2(1.0, 0.0)), f.x),
-		mix(aleatorio(i + vec2(0.0, 1.0)), aleatorio(i + vec2(1.0, 1.0)), f.x),
-		f.y);
+	return texture(tex_ruido, p / 32.0).r;
 }
 
 void fragment() {

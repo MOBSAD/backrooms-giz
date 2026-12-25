@@ -9,12 +9,7 @@ func _ready() -> void:
 	if zumbido.stream:
 		zumbido.play(randf() * zumbido.stream.get_length())
 
-	# Só toca o zumbido das lâmpadas próximas
-	var relogio := Timer.new()
-	relogio.wait_time = randf_range(0.4, 0.6)
-	relogio.autostart = true
-	relogio.timeout.connect(atualizar_zumbido)
-	add_child(relogio)
+	# Quem chama atualizar_zumbido() é o relógio único do Main
 	zumbido.stream_paused = true
 
 

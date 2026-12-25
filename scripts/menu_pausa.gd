@@ -3,7 +3,7 @@ extends CanvasLayer
 var sensi_base: float
 var fundo: ColorRect
 var botao_toque: Label
-var caixa_opcoes: VBoxContainer
+var caixa_opcoes: Control
 var botao_encerrar: Button
 var confirmando: bool = false
 var caixa_fim: VBoxContainer
@@ -43,11 +43,20 @@ func criar_interface() -> void:
 	fundo.add_child(centro)
 	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var caixa := VBoxContainer.new()
-	caixa.add_theme_constant_override("separation", 8)
-	centro.add_child(caixa)
+	# Duas colunas, para tudo caber em telas baixas
+	var colunas := HBoxContainer.new()
+	colunas.add_theme_constant_override("separation", 64)
+	centro.add_child(colunas)
 
-	Config.criar_opcoes(caixa, aplicar_sensibilidade)
+	var opcoes := VBoxContainer.new()
+	opcoes.add_theme_constant_override("separation", 8)
+	colunas.add_child(opcoes)
+	Config.criar_opcoes(opcoes, aplicar_sensibilidade)
+
+	var caixa := VBoxContainer.new()
+	caixa.add_theme_constant_override("separation", 12)
+	caixa.alignment = BoxContainer.ALIGNMENT_CENTER
+	colunas.add_child(caixa)
 
 	criar_botao(caixa, "Continuar", alternar)
 	botao_encerrar = criar_botao(caixa, "Encerrar run", encerrar_run)
@@ -58,7 +67,7 @@ func criar_interface() -> void:
 	versao.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caixa.add_child(versao)
 
-	caixa_opcoes = caixa
+	caixa_opcoes = colunas
 	caixa_fim = VBoxContainer.new()
 	caixa_fim.add_theme_constant_override("separation", 20)
 	caixa_fim.visible = false

@@ -8,6 +8,8 @@ var sensibilidade: float = 1.0 # multiplicador, vale para mouse e toque
 var limite_fps: int = 60 # 0 = ilimitado
 var mostrar_fps: bool = true
 var vsync: bool = false
+var escala_3d: float = 1.0
+var modo_leve: bool = false # renderizador Compatibility, só no PC
 var contador: Label
 
 
@@ -21,6 +23,11 @@ func _ready() -> void:
 		limite_fps = config.get_value("video", "limite_fps", limite_fps)
 		mostrar_fps = config.get_value("video", "mostrar_fps", mostrar_fps)
 		vsync = config.get_value("video", "vsync", vsync)
+		escala_3d = config.get_value("video", "escala_3d", escala_3d)
+		modo_leve = config.get_value("video", "modo_leve", modo_leve)
+	# Adiado: a árvore ainda está sendo montada
+	if modo_leve and pode_modo_leve() and not em_modo_leve():
+		reiniciar.call_deferred()
 
 	contador = Label.new()
 	contador.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -40,6 +47,8 @@ func _process(_delta: float) -> void:
 
 func aplicar() -> void:
 	Engine.max_fps = limite_fps
+	# Só o 3D diminui; o HUD continua nítido
+	get_tree().root.scaling_3d_scale = escala_3d
 	contador.visible = mostrar_fps
 	# Desligado, o limite vale mesmo acima da taxa do monitor
 	DisplayServer.window_set_vsync_mode(
@@ -73,7 +82,26 @@ func salvar() -> void:
 	config.set_value("video", "limite_fps", limite_fps)
 	config.set_value("video", "mostrar_fps", mostrar_fps)
 	config.set_value("video", "vsync", vsync)
+	config.set_value("video", "escala_3d", escala_3d)
+	config.set_value("video", "modo_leve", modo_leve)
 	config.save(ARQUIVO)
+
+
+# No editor o reinício não se aplica
+func pode_modo_leve() -> bool:
+	return OS.has_feature("pc") and not OS.has_feature("editor")
+
+
+func em_modo_leve() -> bool:
+	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
+
+func reiniciar() -> void:
+	var argumentos := PackedStringArray()
+	if modo_leve:
+		argumentos = ["--rendering-method", "gl_compatibility", "--rendering-driver", "opengl3"]
+	OS.set_restart_on_exit(true, argumentos)
+	get_tree().quit()
 
 
 # Controles de configuração, usados no menu principal e na pausa
@@ -92,6 +120,23 @@ func criar_opcoes(pai: Node, ao_mudar_sensi: Callable = Callable()) -> void:
 		texto_fps.text = _nome_limite()
 		aplicar()
 		salvar())
+
+	var texto_escala := _texto(pai, "Resolução 3D: %d%%" % roundi(escala_3d * 100.0))
+	_barra(pai, 0.5, 1.0, 0.05, escala_3d, func(valor: float):
+		escala_3d = valor
+		texto_escala.text = "Resolução 3D: %d%%" % roundi(valor * 100.0)
+		aplicar()
+		salvar())
+
+	if pode_modo_leve():
+		var leve := CheckButton.new()
+		leve.text = "Modo leve (reinicia o jogo)"
+		leve.button_pressed = modo_leve
+		leve.toggled.connect(func(ligado: bool):
+			modo_leve = ligado
+			salvar()
+			reiniciar())
+		pai.add_child(leve)
 
 	var caixa := CheckButton.new()
 	caixa.text = "Mostrar FPS"
@@ -130,6 +175,6 @@ func _barra(pai: Node, minimo: float, maximo: float, passo: float, valor: float,
 	barra.max_value = maximo
 	barra.step = passo
 	barra.value = valor
-	barra.custom_minimum_size = Vector2(320, 40)
+	barra.custom_minimum_size = Vector2(320, 28)
 	barra.value_changed.connect(acao)
 	pai.add_child(barra)

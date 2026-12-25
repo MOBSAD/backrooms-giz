@@ -41,8 +41,15 @@ func posicoes() -> Dictionary:
 	return lista
 
 
+var tinha_alvo: bool = false
+
+
+# Só redesenha quando o botão "Usar" precisa aparecer ou sumir
 func _process(_delta: float) -> void:
-	if visible:
+	var main := get_parent()
+	var tem_alvo: bool = main.interacao != null and main.interacao.alvo != null
+	if tem_alvo != tinha_alvo:
+		tinha_alvo = tem_alvo
 		queue_redraw()
 
 

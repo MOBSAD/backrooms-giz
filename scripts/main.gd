@@ -75,6 +75,8 @@ var materiais: Dictionary = {}
 var quantidade_fusiveis: int
 var fusiveis_coletados: int = 0
 var terminou: bool = false
+var malha_ponta: CylinderMesh # uma só para todas as paredes
+var malhas_piso: Dictionary = {} # blocos de piso do mesmo tamanho
 var ultima_mensagem: String = ""
 var tempo_mensagem: float = 0.0
 var mods: Dictionary
@@ -100,6 +102,8 @@ func _ready() -> void:
 	criar_ambiente()
 	criar_mapa()
 	criar_luzes()
+	controlar_zumbidos()
+	limitar_visao()
 	criar_interface()
 	posicionar_jogador()
 	criar_fusiveis()
@@ -191,6 +195,7 @@ func sortear_fase() -> void:
 
 	var parede := ShaderMaterial.new()
 	parede.shader = SHADER_PAREDE
+	parede.set_shader_parameter("tex_ruido", preload("res://texturas/ruido.png"))
 	parede.set_shader_parameter("cor", tema["parede"])
 	parede.set_shader_parameter("altura", altura_parede)
 	materiais["parede"] = parede
@@ -328,6 +333,7 @@ func criar_ambiente() -> void:
 	ambiente.fog_light_color = tema["parede"].darkened(0.6)
 	ambiente.fog_light_energy = 1.0
 	ambiente.fog_density = tema["neblina"]
+	ambiente.background_color = ambiente.fog_light_color
 
 func criar_bloco(posicao: Vector3, tamanho: Vector3, material: Material) -> StaticBody3D:
 	var bloco := StaticBody3D.new()
@@ -359,8 +365,12 @@ func criar_piso(posicao: Vector3, tamanho: Vector3, material: Material) -> void:
 	for y in range(0, altura, 2):
 		for x in range(0, largura, 2):
 			var celulas := Vector2(mini(2, largura - x), mini(2, altura - y))
-			var malha := BoxMesh.new()
-			malha.size = Vector3(celulas.x * tamanho_celula, tamanho.y, celulas.y * tamanho_celula)
+			var medida := Vector3(celulas.x * tamanho_celula, tamanho.y, celulas.y * tamanho_celula)
+			if not malhas_piso.has(medida):
+				var nova := BoxMesh.new()
+				nova.size = medida
+				malhas_piso[medida] = nova
+			var malha: BoxMesh = malhas_piso[medida]
 			var visual := MeshInstance3D.new()
 			visual.mesh = malha
 			visual.material_override = material
@@ -439,17 +449,18 @@ func criar_parede(a: Vector3, b: Vector3) -> StaticBody3D:
 	)
 
 	# Pontas arredondadas: filhas da malha, então acompanham a parede
-	var ponta := CylinderMesh.new()
-	ponta.top_radius = ESPESSURA / 2.0
-	ponta.bottom_radius = ESPESSURA / 2.0
-	ponta.height = altura_parede
-	ponta.radial_segments = 10
-	ponta.rings = 0
-	ponta.cap_top = false
-	ponta.cap_bottom = false
+	if malha_ponta == null:
+		malha_ponta = CylinderMesh.new()
+		malha_ponta.top_radius = ESPESSURA / 2.0
+		malha_ponta.bottom_radius = ESPESSURA / 2.0
+		malha_ponta.height = altura_parede
+		malha_ponta.radial_segments = 10
+		malha_ponta.rings = 0
+		malha_ponta.cap_top = false
+		malha_ponta.cap_bottom = false
 	for i in 2:
 		var visual := MeshInstance3D.new()
-		visual.mesh = ponta
+		visual.mesh = malha_ponta
 		visual.material_override = materiais["parede"]
 		bloco.get_child(0).add_child(visual)
 
@@ -494,6 +505,21 @@ func posicao_parede(chave: Vector3i) -> Vector3:
 func posicionar_parede(bloco: Node3D, chave: Vector3i) -> void:
 	var lados := pontas(chave)
 	ajustar_parede(bloco, lados[0], lados[1])
+
+
+# Não desenha o que a neblina já esconde
+func limitar_visao() -> void:
+	var camera: Camera3D = $Player/Camera3D
+	camera.far = clampf(3.0 / float(tema["neblina"]), 40.0, 110.0)
+
+
+# Um único relógio para todas as lâmpadas
+func controlar_zumbidos() -> void:
+	var relogio := Timer.new()
+	relogio.wait_time = 0.5
+	relogio.autostart = true
+	relogio.timeout.connect(get_tree().call_group.bind("lampadas", "atualizar_zumbido"))
+	add_child(relogio)
 
 
 func criar_luzes() -> void:

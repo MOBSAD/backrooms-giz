@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.13.0
+
+- Nova opção de resolução 3D
+- Modo leve para PCs fracos (nos executáveis de PC)
+- Menos trabalho por quadro: malhas compartilhadas, distância de visão e áudio das lâmpadas
+
 ## 0.12.1
 
 - Áudio das lâmpadas mais leve
