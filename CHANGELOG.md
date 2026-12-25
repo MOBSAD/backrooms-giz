@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.12.1
+
+- Áudio das lâmpadas mais leve
+
 ## 0.12.0
 
 - Novo personagem: aparece no menu e ao olhar para baixo
