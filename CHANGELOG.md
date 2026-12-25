@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.14.0
+
+- Nova criatura que caça pelo som, a partir da fase 2
+
 ## 0.13.0
 
 - Nova opção de resolução 3D

@@ -83,6 +83,7 @@ var mods: Dictionary
 var piscada: CanvasLayer
 var relogio_piscada: Timer
 var interacao: Node
+var sistemas: Node
 var paredes: Dictionary = {} # paredes internas, que podem mudar
 var vertices: Dictionary = {} # cantos da grade, deslocados para criar ângulos
 
@@ -111,9 +112,11 @@ func _ready() -> void:
 	criar_saida()
 	Decoracao.espalhar(self)
 	criar_piscada()
-	add_child(Sistemas.new())
+	sistemas = Sistemas.new()
+	add_child(sistemas)
 	interacao = Interacao.new()
 	add_child(interacao)
+	add_child(preload("res://scripts/criatura.gd").new())
 	abrir_fase()
 
 

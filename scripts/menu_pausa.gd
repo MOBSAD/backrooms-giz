@@ -92,6 +92,16 @@ func encerrar_run() -> void:
 	caixa_fim.show()
 
 
+# Tela de fim quando a criatura pega o jogador
+func fim_de_run(motivo: String) -> void:
+	if not get_tree().paused:
+		alternar()
+	var main := get_parent()
+	texto_fim.text = motivo + "\n\n" + main.Estatisticas.resumo(main.fase, main.recorde_atual())
+	caixa_opcoes.hide()
+	caixa_fim.show()
+
+
 func criar_botao(pai: Node, texto: String, acao: Callable) -> Button:
 	var botao := Button.new()
 	botao.text = texto

@@ -44,6 +44,10 @@ configurações aparece durante a pausa da partida:
 Na pausa, é possível continuar, encerrar a run com confirmação, voltar ao menu
 principal ou sair do jogo.
 
+## A criatura
+
+A partir da fase 2 algo caça pelo som. Correr e ofegar chamam atenção; parado, você quase some.
+
 ## Controles
 
 | Ação                  | PC                    | Android                        |
