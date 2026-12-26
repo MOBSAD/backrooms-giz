@@ -5,6 +5,11 @@
 - Criatura mais esperta: corta caminho, procura em volta e lembra onde te ouviu
 - Novo visual e animação da criatura
 
+## 0.15.0
+
+- Criatura mais esperta: corta caminho, procura em volta e lembra onde te ouviu
+- Novo visual e animação da criatura
+
 ## 0.14.0
 
 - Nova criatura que caça pelo som, a partir da fase 2
