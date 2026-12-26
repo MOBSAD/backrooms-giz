@@ -1,5 +1,8 @@
 extends Node3D
 # Não enxerga: caça pelo som. Anda pela grade do labirinto, mesmo quando as paredes mudam.
+# Lembra onde ouviu, tenta cortar o caminho, vasculha em volta e lê o giz.
+
+const Corpo := preload("res://scripts/criatura_corpo.gd")
 
 enum Estado { PATRULHA, INVESTIGAR, CACAR }
 
@@ -9,7 +12,11 @@ const OUVE_CORRIDA := 22.0
 const OUVE_OFEGO := 14.0
 const OUVE_PASSO := 6.0
 const OUVE_PARADO := 1.6
-const VELOCIDADES := [1.6, 3.0, 5.0] # o jogador anda a 4 e corre a 7
+const OUVE_GIZ := 10.0
+const OUVE_ITEM := 9.0
+const OUVE_PAINEL := 18.0 # colocar fusíveis chama a atenção
+const FARO_GIZ := 6.0 # distância para notar um risco seu
+const VELOCIDADES := [1.8, 3.3, 5.2] # o jogador anda a 4 e corre a 7
 const DISTANCIA_PEGAR := 1.1
 
 var espera_inicial: float = 20.0
@@ -21,6 +28,18 @@ var parada: float = 0.0
 var andado: float = 0.0
 var passo := AudioStreamPlayer3D.new()
 var respiro := AudioStreamPlayer3D.new()
+var corpo: Corpo
+
+# Memória
+var suspeita: Dictionary = {} # célula -> o quanto ela acha que você anda por ali
+var rumo := Vector3.ZERO # para onde você ia na última vez que ouviu
+var buscar: Array[Vector2i] = [] # células que faltam vasculhar
+var procurando: bool = false
+var silencio: float = 0.0 # tempo sem ouvir nada
+var giz_antes: int = 0
+var fusiveis_antes: int = 0
+var marcas_lidas: Dictionary = {}
+var relogio_pensar: float = 0.0
 
 @onready var main = get_parent()
 @onready var player: CharacterBody3D = main.get_node("Player")
@@ -31,49 +50,9 @@ func _ready() -> void:
 	if main.fase < FASE_MINIMA:
 		set_physics_process(false)
 		return
-	criar_corpo()
+	corpo = Corpo.new()
+	add_child(corpo)
 	criar_sons()
-
-
-func criar_corpo() -> void:
-	var pele := StandardMaterial3D.new()
-	pele.albedo_color = Color(0.03, 0.025, 0.025)
-	pele.roughness = 1.0
-	var orelha := pele.duplicate()
-	orelha.emission_enabled = true
-	orelha.emission = Color(0.5, 0.05, 0.03)
-
-	_parte(_capsula(0.2, 1.3), pele, Vector3(0, 1.35, 0))
-	_parte(_capsula(0.24, 0.55), pele, Vector3(0, 2.15, 0))
-	for lado in [-1.0, 1.0]:
-		_parte(_capsula(0.07, 1.0), pele, Vector3(lado * 0.13, 0.5, 0))
-		_parte(_capsula(0.05, 1.4), pele, Vector3(lado * 0.3, 1.2, 0))
-		# Orelhas enormes: a dica de que ela escuta
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = 0.11
-		cone.height = 0.42
-		cone.radial_segments = 6
-		var no := _parte(cone, orelha, Vector3(lado * 0.3, 2.35, 0))
-		no.rotation.z = -lado * 0.9
-
-
-func _capsula(raio: float, altura: float) -> CapsuleMesh:
-	var malha := CapsuleMesh.new()
-	malha.radius = raio
-	malha.height = altura
-	malha.radial_segments = 8
-	malha.rings = 2
-	return malha
-
-
-func _parte(malha: Mesh, material: Material, posicao: Vector3) -> MeshInstance3D:
-	var no := MeshInstance3D.new()
-	no.mesh = malha
-	no.material_override = material
-	no.position = posicao
-	add_child(no)
-	return no
 
 
 # Sons graves no espaço 3D, para o jogador saber de que lado ela vem
@@ -101,6 +80,13 @@ func _physics_process(delta: float) -> void:
 			aparecer()
 		return
 
+	var antes := global_position
+	silencio += delta
+	relogio_pensar -= delta
+	if relogio_pensar <= 0.0:
+		relogio_pensar = 0.5
+		pensar()
+
 	ouvir()
 	if not respiro.playing:
 		respiro.play()
@@ -111,6 +97,7 @@ func _physics_process(delta: float) -> void:
 
 	if distancia < DISTANCIA_PEGAR and caminho_livre():
 		pegar()
+		return
 	elif distancia < main.tamanho_celula and estado != Estado.PATRULHA and caminho_livre():
 		rota.clear()
 		andar(alvo, delta)
@@ -119,12 +106,17 @@ func _physics_process(delta: float) -> void:
 	else:
 		seguir_rota(delta)
 
+	corpo.animar(global_position.distance_to(antes), delta, estado == Estado.CACAR, parada > 0.0)
+
 
 func aparecer() -> void:
 	ativa = true
 	visible = true
 	global_position = main.posicao_centro(celula_longe())
 	destino = sortear_celula()
+	var inventario := player.get_node("Inventario")
+	giz_antes = inventario.giz
+	fusiveis_antes = inventario.fusiveis
 	main.mensagem.text = "Você não está sozinho. Correr faz barulho."
 
 
@@ -138,7 +130,8 @@ func celula_longe() -> Vector2i:
 	return melhor
 
 
-func ouvir() -> void:
+# Até onde o que você está fazendo agora pode ser ouvido
+func alcance_do_barulho() -> float:
 	var real := player.get_real_velocity()
 	var rapidez := Vector2(real.x, real.z).length()
 	var alcance := OUVE_PARADO
@@ -149,6 +142,20 @@ func ouvir() -> void:
 	elif rapidez > 2.0:
 		alcance = OUVE_PASSO
 
+	if (player.get_node("SomRiscar") as AudioStreamPlayer).playing:
+		alcance = maxf(alcance, OUVE_GIZ)
+	var inventario := player.get_node("Inventario")
+	if inventario.giz > giz_antes or inventario.fusiveis > fusiveis_antes:
+		alcance = maxf(alcance, OUVE_ITEM)
+	giz_antes = inventario.giz
+	fusiveis_antes = inventario.fusiveis
+	if main.interacao.progresso > 0.0:
+		alcance = maxf(alcance, OUVE_PAINEL)
+	return alcance
+
+
+func ouvir() -> void:
+	var alcance := alcance_do_barulho()
 	var alvo := player.global_position
 	alvo.y = 0.0
 	if global_position.distance_to(alvo) > alcance:
@@ -156,9 +163,123 @@ func ouvir() -> void:
 
 	if estado == Estado.PATRULHA:
 		main.mensagem.text = "Algo ouviu você."
-	estado = Estado.CACAR if alcance >= OUVE_OFEGO else Estado.INVESTIGAR
-	destino = celula_de(player.global_position)
+	# Quem já está caçando não desacelera por ouvir um barulho fraco
+	if alcance >= OUVE_OFEGO:
+		estado = Estado.CACAR
+	elif estado != Estado.CACAR:
+		estado = Estado.INVESTIGAR
+
+	silencio = 0.0
+	rumo = player.get_real_velocity()
+	procurando = false
+	buscar.clear()
 	parada = 0.0
+	var celula := celula_de(player.global_position)
+	suspeita[celula] = suspeita.get(celula, 0.0) + 0.05
+	destino = prever()
+
+
+# Caçando de longe, ela mira até duas células à frente para cortar o caminho
+func prever() -> Vector2i:
+	var celula := celula_de(player.global_position)
+	var longe: bool = global_position.distance_to(player.global_position) > main.tamanho_celula * 1.5
+	if estado != Estado.CACAR or not longe or Vector2(rumo.x, rumo.z).length() < 2.0:
+		return celula
+
+	var direcao := Vector2i(0, 1 if rumo.z > 0.0 else -1)
+	if absf(rumo.x) > absf(rumo.z):
+		direcao = Vector2i(1 if rumo.x > 0.0 else -1, 0)
+	for i in 2:
+		if not main.passagens[celula].has(direcao):
+			break
+		celula += direcao
+	return celula
+
+
+# Duas vezes por segundo: esquece aos poucos e procura riscos de giz por perto
+func pensar() -> void:
+	for celula in suspeita.keys():
+		suspeita[celula] *= 0.98
+		if suspeita[celula] < 0.05:
+			suspeita.erase(celula)
+
+	for marca in get_tree().get_nodes_in_group("marca_jogador"):
+		var id: int = marca.get_instance_id()
+		var onde: Vector3 = marca.global_position
+		onde.y = global_position.y
+		if marcas_lidas.has(id) or global_position.distance_to(onde) > FARO_GIZ:
+			continue
+		marcas_lidas[id] = true
+		var celula := celula_de(onde)
+		suspeita[celula] = suspeita.get(celula, 0.0) + 0.7
+		if estado == Estado.PATRULHA:
+			destino = celula
+
+
+# Células a até duas passagens, começando pelo lado para onde você ia
+func vizinhanca(origem: Vector2i) -> Array[Vector2i]:
+	var passos_ate := {origem: 0}
+	var fila: Array[Vector2i] = [origem]
+	var lista: Array[Vector2i] = []
+	while not fila.is_empty():
+		var atual: Vector2i = fila.pop_front()
+		if passos_ate[atual] >= 2:
+			continue
+		for direcao in main.passagens[atual]:
+			var vizinha: Vector2i = atual + direcao
+			if not passos_ate.has(vizinha):
+				passos_ate[vizinha] = passos_ate[atual] + 1
+				fila.append(vizinha)
+				lista.append(vizinha)
+
+	var sentido := Vector2(rumo.x, rumo.z).normalized()
+	lista.sort_custom(func(a: Vector2i, b: Vector2i):
+		return Vector2(a - origem).normalized().dot(sentido) > Vector2(b - origem).normalized().dot(sentido))
+	return lista.slice(0, 4)
+
+
+# Chegou ao destino: decide o que fazer em seguida
+func proximo_destino() -> void:
+	if estado != Estado.PATRULHA and silencio < 1.0:
+		destino = celula_de(player.global_position) # ainda está ouvindo você
+		return
+	if buscar.is_empty() and estado != Estado.PATRULHA and not procurando:
+		procurando = true
+		estado = Estado.INVESTIGAR
+		buscar = vizinhanca(destino)
+
+	if not buscar.is_empty():
+		parada = 1.2 # para e escuta antes de seguir
+		destino = buscar.pop_front()
+		return
+
+	procurando = false
+	estado = Estado.PATRULHA
+	parada = 1.0
+	destino = escolher_ronda()
+
+
+func escolher_ronda() -> Vector2i:
+	# Muito tempo sem ouvir nada: um palpite de onde você está
+	if silencio > 35.0:
+		silencio = 15.0
+		var perto := vizinhanca(celula_de(player.global_position))
+		if not perto.is_empty():
+			return perto.pick_random()
+
+	if not suspeita.is_empty() and randf() < 0.5:
+		var melhor: Vector2i = suspeita.keys()[0]
+		for celula in suspeita:
+			if suspeita[celula] > suspeita[melhor]:
+				melhor = celula
+		suspeita[melhor] *= 0.4
+		return melhor
+
+	# Rondar os objetivos: ela sabe onde você precisa ir
+	var pontos := get_tree().get_nodes_in_group("interagivel")
+	if not pontos.is_empty() and randf() < 0.6:
+		return celula_de(pontos.pick_random().global_position)
+	return sortear_celula()
 
 
 func seguir_rota(delta: float) -> void:
@@ -192,10 +313,7 @@ func planejar() -> void:
 		return
 
 	if atual == destino:
-		# Chegou onde ouviu: para um pouco e volta a patrulhar
-		parada = 3.0 if estado != Estado.PATRULHA else 1.0
-		estado = Estado.PATRULHA
-		destino = sortear_celula()
+		proximo_destino()
 		return
 
 	# Busca em largura a partir do destino: "veio" aponta o próximo passo
@@ -248,4 +366,7 @@ func pegar() -> void:
 	main.terminou = true
 	passo.stop()
 	respiro.stop()
+	var ate := player.global_position - global_position
+	rotation.y = atan2(ate.x, ate.z)
+	corpo.abrir_boca()
 	main.get_node("MenuPausa").fim_de_run("Algo encontrou você.")
