@@ -29,16 +29,21 @@ func posicoes() -> Dictionary:
 	var t := get_viewport_rect().size
 	var lista := {
 		"Riscar": t - Vector2(110, 110),
+		"Agachar": t - Vector2(265, 90),
 		"Correr": t - Vector2(260, 90),
 		"Girar": t - Vector2(90, 260),
 		"Usar": t - Vector2(240, 230),
 		"Jogar": t - Vector2(90, 410),
+		"Arrastar": t - Vector2(240, 380),
 	}
 
 	# "Usar" só aparece quando há algo para interagir
 	var main := get_parent()
 	if not (main.interacao and main.interacao.alvo):
 		lista.erase("Usar")
+	var arrastar := main.get_node_or_null("Arrastar")
+	if not (arrastar and arrastar.pode()):
+		lista.erase("Arrastar")
 	if not (main.arremesso and main.arremesso.pode_jogar()):
 		lista.erase("Jogar")
 	return lista
@@ -46,6 +51,7 @@ func posicoes() -> Dictionary:
 
 var tinha_alvo: bool = false
 var podia_jogar: bool = false
+var podia_arrastar: bool = false
 
 
 # Só redesenha quando "Usar" ou "Jogar" precisam aparecer ou sumir
@@ -53,7 +59,10 @@ func _process(_delta: float) -> void:
 	var main := get_parent()
 	var tem_alvo: bool = main.interacao != null and main.interacao.alvo != null
 	var pode: bool = main.arremesso != null and main.arremesso.pode_jogar()
-	if tem_alvo != tinha_alvo or pode != podia_jogar:
+	var arrastar := main.get_node_or_null("Arrastar")
+	var movel: bool = arrastar != null and arrastar.pode()
+	if tem_alvo != tinha_alvo or pode != podia_jogar or movel != podia_arrastar:
+		podia_arrastar = movel
 		tinha_alvo = tem_alvo
 		podia_jogar = pode
 		queue_redraw()
@@ -92,6 +101,8 @@ func tocar(dedo: int, ponto: Vector2) -> void:
 func apertar(nome: String) -> void:
 	var riscador = player.get_node("Camera3D/RayCast3D")
 	match nome:
+		"Agachar":
+			get_tree().get_first_node_in_group("player").alternar_agachar()
 		"Riscar":
 			riscador.riscar()
 		"Girar":
@@ -100,6 +111,8 @@ func apertar(nome: String) -> void:
 			Input.action_press("correr")
 		"Usar":
 			Input.action_press("interagir")
+		"Arrastar":
+			get_parent().get_node("Arrastar").alternar()
 		"Jogar":
 			get_parent().arremesso.jogar()
 

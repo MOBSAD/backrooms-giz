@@ -63,6 +63,7 @@ func _ready() -> void:
 	# Parede mudou: a rota antiga pode atravessá-la, então calcula de novo
 	main.get_node("Mudança").labirinto_mudou.connect(func(_abertas): rota.clear())
 	criar_sons()
+	add_child(preload("res://scripts/batimento.gd").new())
 
 
 func criar_sons() -> void:
@@ -145,7 +146,8 @@ func aparecer() -> void:
 	if aviso == "":
 		var toque := DisplayServer.is_touchscreen_available()
 		aviso = "Com o giz na mão, %s para distraí-la." % ("toque em Jogar" if toque else "aperte G")
-	main.mensagem.text = "Você não está sozinho. " + aviso
+	var como := "Toque em Agachar" if DisplayServer.is_touchscreen_available() else "Aperte C"
+	main.mensagem.text = "Você não está sozinho. %s\n%s para se esconder." % [aviso, como]
 
 
 func celula_longe() -> Vector2i:
@@ -212,7 +214,6 @@ func ouvir_impacto(onde: Vector3) -> void:
 	if sentidos.distancia_sonora(onde, OUVE_ARREMESSO) > OUVE_ARREMESSO:
 		return
 	if randf() > Memoria.chance_de_cair():
-		main.mensagem.text = "Ela não caiu nessa."
 		return
 
 	Memoria.distracoes += 1
@@ -225,7 +226,6 @@ func ouvir_impacto(onde: Vector3) -> void:
 	sem_pista = 2.0
 	surda = 4.0
 	parada = 0.4
-	main.mensagem.text = "Ela foi atrás do barulho."
 
 
 # ---------- decisões ----------
@@ -272,14 +272,11 @@ func mudar_estado(novo: Estado) -> void:
 	match novo:
 		Estado.CACANDO:
 			falar("grito")
-			main.mensagem.text = "Ela te achou. Corra."
 		Estado.DESCONFIADA:
 			falar("estalos")
-			main.mensagem.text = "Algo ouviu você."
 		Estado.RONDA:
 			if antes == Estado.PROCURANDO:
 				falar("lamento")
-				main.mensagem.text = "Ela desistiu... por enquanto."
 
 
 func falar(nome: String) -> void:
@@ -526,6 +523,7 @@ func pegar() -> void:
 	respiro.stop()
 	voz.process_mode = Node.PROCESS_MODE_ALWAYS # o grito continua na tela de fim
 	falar("grito")
-	olhar_para(player.global_position)
 	corpo.abrir_boca()
-	main.get_node("MenuPausa").fim_de_run("Algo encontrou você.")
+	var morte := preload("res://scripts/morte.gd").new()
+	main.add_child(morte)
+	morte.comecar(self)

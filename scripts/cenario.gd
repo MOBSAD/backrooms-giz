@@ -14,6 +14,14 @@ const VERMELHO := Color(0.5, 0.08, 0.08)
 const AZUL := Color(0.12, 0.35, 0.65)
 const TELA := Color(0.12, 0.3, 0.32)
 
+# Do que cada objeto é feito (define o som); o que não está aqui é metal
+const FEITO_DE := {
+	"mesa": "madeira", "carteira": "madeira", "cadeira": "madeira", "banco": "madeira",
+	"caixas": "papelao", "cama": "tecido", "maca": "tecido", "espreguicadeira": "plastico",
+	"planta": "plastico", "cone": "plastico", "manequim": "plastico", "abajur": "tecido",
+	"pneus": "borracha", "cristal": "cristal",
+}
+
 # Cada tema, na ordem de TEMAS no main.gd
 const TEMAS := [
 	["mesa", "cadeira", "arquivo", "planta"], # escritório
@@ -176,6 +184,8 @@ static func _montar(o: Node3D, nome: String, teto: float) -> void:
 		return
 	var corpo := StaticBody3D.new()
 	corpo.collision_layer = CAMADA
+	if nome != "cano": # cano é preso na parede
+		corpo.set_meta("material", FEITO_DE.get(nome, "metal"))
 	corpo.collision_mask = 0
 	var forma := CollisionShape3D.new()
 	var caixa := BoxShape3D.new()

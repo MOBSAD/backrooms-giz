@@ -60,6 +60,8 @@ const LAYOUTS := ["corredores", "salas", "salão", "avenidas", "apertado", "galp
 static var fase: int = 1
 static var ultimo_tema: int = -1
 static var ultimo_layout: int = -1
+static var repetir: bool = false # tentar de novo a mesma fase
+static var giz_inicial: int = 0
 
 var largura: int
 var altura: int
@@ -94,6 +96,7 @@ var vertices: Dictionary = {} # cantos da grade, deslocados para criar ângulos
 
 func _ready() -> void:
 	randomize()
+	giz_inicial = preload("res://scripts/inventario.gd").giz
 	add_to_group("main")
 	mods = Modificadores.para_fase(fase)
 	sortear_fase()
@@ -120,6 +123,9 @@ func _ready() -> void:
 	add_child(interacao)
 	arremesso = preload("res://scripts/arremesso.gd").new()
 	add_child(arremesso)
+	var arrastar := preload("res://scripts/arrastar.gd").new()
+	arrastar.name = "Arrastar"
+	add_child(arrastar)
 	add_child(preload("res://scripts/criatura.gd").new())
 	abrir_fase()
 
@@ -166,8 +172,10 @@ func sortear_diferente(total: int, anterior: int) -> int:
 
 
 func sortear_fase() -> void:
-	ultimo_tema = sortear_diferente(TEMAS.size(), ultimo_tema)
-	ultimo_layout = sortear_diferente(LAYOUTS.size(), ultimo_layout)
+	if not repetir: # quem morreu volta para o mesmo lugar
+		ultimo_tema = sortear_diferente(TEMAS.size(), ultimo_tema)
+		ultimo_layout = sortear_diferente(LAYOUTS.size(), ultimo_layout)
+	repetir = false
 	tema = TEMAS[ultimo_tema]
 	layout = LAYOUTS[ultimo_layout]
 
@@ -743,6 +751,15 @@ func recorde_atual() -> int:
 	var config := ConfigFile.new()
 	config.load(ARQUIVO_RECORDE)
 	return config.get_value("jogo", "fase", 1)
+
+
+# Recomeça a fase em que morreu, com o giz que tinha ao entrar nela
+func tentar_fase() -> void:
+	preload("res://scripts/inventario.gd").giz = giz_inicial
+	Estatisticas.fusiveis -= fusiveis_coletados
+	repetir = true
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 func nova_run() -> void:

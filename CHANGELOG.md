@@ -1,5 +1,17 @@
 # Mudanças
 
+## 0.18.0
+
+- Batimentos do coração conforme a criatura se aproxima
+- Cena de morte: a câmera vira para a criatura, que dá o bote
+- "Tentar esta fase" na tela de morte
+- Removidas as mensagens sobre o que a criatura está fazendo
+- Agachar: passos silenciosos e mais difícil de ser visto
+- Móveis escondem você quando está agachado
+- Esbarrar em móveis em pé faz barulho e atrai a criatura
+- Arrastar móveis (também faz barulho)
+- Cada material tem seu próprio som de colisão
+
 ## 0.17.0
 
 - Móveis e objetos próprios para cada um dos 13 temas

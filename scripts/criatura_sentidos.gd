@@ -11,6 +11,7 @@ const OUVE_GIZ := 11.0
 const OUVE_ITEM := 10.0
 const OUVE_PASSO := 8.0
 const OUVE_PARADO := 1.6
+const OUVE_MOVEL := 16.0 # esbarrão em móvel
 
 const VISAO := 11.0
 const VISAO_CACANDO := 15.0
@@ -43,15 +44,18 @@ func barulho() -> float:
 		alcance = OUVE_CORRIDA * (1.2 if Memoria.corredor() else 1.0)
 	elif player.exausto:
 		alcance = OUVE_OFEGO
-	elif rapidez > 2.0:
+	elif rapidez > 2.0 and not player.agachado:
 		alcance = OUVE_PASSO
 
 	var riscando: bool = (player.get_node("SomRiscar") as AudioStreamPlayer).playing
 	if riscando:
-		alcance = maxf(alcance, OUVE_GIZ)
+		alcance = maxf(alcance, OUVE_GIZ * (0.5 if player.agachado else 1.0))
 		if not riscava:
 			Memoria.riscos += 1
 	riscava = riscando
+
+	if player.batida > 0.0:
+		alcance = maxf(alcance, OUVE_MOVEL)
 
 	var inventario := player.get_node("Inventario")
 	if inventario.giz > giz_antes or inventario.fusiveis > fusiveis_antes:
@@ -91,7 +95,7 @@ func passos_ate(alvo: Vector2i, maximo: int) -> int:
 
 func ve_jogador(cacando: bool, emboscada: bool) -> bool:
 	var olho := eu.global_position + Vector3(0, 1.7, 0)
-	var alvo := player.global_position + Vector3(0, 0.4, 0)
+	var alvo := player.global_position + Vector3(0, -0.2 if player.agachado else 0.4, 0)
 	var alcance := VISAO_CACANDO if cacando else VISAO
 	if emboscada:
 		alcance = VISAO_EMBOSCADA
@@ -99,13 +103,17 @@ func ve_jogador(cacando: bool, emboscada: bool) -> bool:
 	if lampada and not lampada.visible:
 		alcance *= 0.5 # no apagão ela enxerga menos
 
+	if player.agachado:
+		alcance *= 0.6
+
 	if plano(olho).distance_to(plano(alvo)) > alcance:
 		return false
 	if not emboscada: # só o que está na frente
 		var abertura := deg_to_rad(100.0 if cacando else 55.0)
 		if plano(eu.global_basis.z).angle_to(plano(alvo - olho)) > abertura:
 			return false
-	return raio_livre(olho, alvo)
+	# Agachado, os móveis escondem você
+	return raio_livre(olho, alvo, 3 if player.agachado else 1)
 
 
 func linha_livre(ponto: Vector3) -> bool:
@@ -120,10 +128,10 @@ func caminho_largo(ponto: Vector3) -> bool:
 	return raio_livre(de, ate) and raio_livre(de + lado, ate + lado) and raio_livre(de - lado, ate - lado)
 
 
-func raio_livre(de: Vector3, ate: Vector3) -> bool:
+func raio_livre(de: Vector3, ate: Vector3, mascara: int = 1) -> bool:
 	var raio := PhysicsRayQueryParameters3D.create(de, ate)
 	raio.exclude = [player.get_rid()]
-	raio.collision_mask = 1 # só paredes e pilares
+	raio.collision_mask = mascara # 1: paredes e pilares; 2: móveis
 	return eu.get_world_3d().direct_space_state.intersect_ray(raio).is_empty()
 
 

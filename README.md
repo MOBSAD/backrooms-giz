@@ -72,6 +72,8 @@ Jogue um giz para atraí-la para longe. Quanto mais você usa o truque, menos el
 | Andar                 | WASD                  | Joystick no lado esquerdo      |
 | Olhar                 | Mouse                 | Arrastar no lado direito       |
 | Correr                | Shift esquerdo        | Botão Correr                   |
+| Arrastar móvel        | E (liga e desliga)    | Botão Arrastar                 |
+| Agachar               | C                     | Botão Agachar                  |
 | Riscar                | Clique esquerdo       | Botão Riscar                   |
 | Girar a marca         | Rodinha do mouse      | Botão Girar                    |
 | Equipar/guardar item  | 1 = fusível, 2 = giz  | Toque no slot do item          |

@@ -29,6 +29,15 @@ const Personagem := preload("res://scripts/personagem.gd")
 const MALHAS := [null, preload("res://modelos/fusivel.res"), preload("res://modelos/giz.res")]
 
 var corpo: Node3D
+# Furtividade
+const VELOCIDADE_AGACHADO := 2.0
+var agachado: bool = false
+var arrastando: bool = false
+var agache: float = 0.0 # 0 em pé, 1 agachado (suavizado)
+var batida: float = 0.0 # tempo restante do barulho de um esbarrão
+var espera_batida: float = 0.0
+var som_batida := AudioStreamPlayer.new()
+var aviso_agachado := Label.new()
 var gravidade: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var rotacao_vertical: float = 0.0
 var atraso: Vector2 = Vector2.ZERO
@@ -47,6 +56,17 @@ var fov_base: float
 func _ready() -> void:
 	add_to_group("player")
 	collision_mask |= 2 # móveis do cenário
+	add_child(som_batida)
+	aviso_agachado.text = "AGACHADO"
+	aviso_agachado.hide()
+	var camada := CanvasLayer.new()
+	add_child(camada)
+	camada.add_child(aviso_agachado)
+	aviso_agachado.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	aviso_agachado.offset_left = 24
+	aviso_agachado.offset_right = 200
+	aviso_agachado.offset_top = -44
+	aviso_agachado.offset_bottom = -16
 	folego = folego_maximo
 	posicao_camera = camera.position
 	fov_base = camera.fov
@@ -101,6 +121,8 @@ func criar_acao_tecla(nome: String, tecla: Key) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_C:
+		alternar_agachar()
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		girar_visao(event.relative)
 
@@ -145,20 +167,51 @@ func _physics_process(delta: float) -> void:
 		and input_dir != Vector2.ZERO
 		and not exausto
 	)
+	if arrastando:
+		correndo = false # pesado demais para correr
+	if correndo and agachado:
+		alternar_agachar() # correr levanta
 	var velocidade_alvo := velocidade_corrida if correndo else velocidade
+	if agachado or arrastando:
+		velocidade_alvo = VELOCIDADE_AGACHADO
 	var direcao := (transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)).normalized()
 	var alvo := direcao * velocidade_alvo * input_dir.length()
 
 	velocity.x = move_toward(velocity.x, alvo.x, aceleracao * velocidade_alvo * delta / 2.0)
 	velocity.z = move_toward(velocity.z, alvo.z, aceleracao * velocidade_alvo * delta / 2.0)
 
+	var impulso := Vector2(velocity.x, velocity.z).length()
 	move_and_slide()
+	conferir_esbarrao(impulso, delta)
 
 	var real := get_real_velocity()
 	var rapidez := Vector2(real.x, real.z).length()
 
 	atualizar_folego(delta, rapidez)
 	atualizar_camera(delta, rapidez, input_dir)
+
+
+func alternar_agachar() -> void:
+	agachado = not agachado
+	aviso_agachado.visible = agachado
+
+
+# Bater num móvel em pé faz barulho; agachado você passa em silêncio
+func conferir_esbarrao(impulso: float, delta: float) -> void:
+	batida = maxf(0.0, batida - delta)
+	espera_batida = maxf(0.0, espera_batida - delta)
+	if agachado or impulso < 1.5 or espera_batida > 0.0:
+		return
+	for i in get_slide_collision_count():
+		var alvo := get_slide_collision(i).get_collider() as CollisionObject3D
+		if alvo and alvo.collision_layer & 2:
+			var material: String = alvo.get_meta("material", "metal")
+			som_batida.stream = preload("res://scripts/sons_colisao.gd").som(material)
+			som_batida.pitch_scale = randf_range(0.88, 1.12)
+			batida = 0.3
+			espera_batida = 1.0
+			som_batida.play()
+			return
 
 
 func atualizar_folego(delta: float, rapidez: float) -> void:
@@ -186,7 +239,10 @@ func atualizar_folego(delta: float, rapidez: float) -> void:
 
 func atualizar_camera(delta: float, rapidez: float, input_dir: Vector2) -> void:
 	var suave := 1.0 - exp(-10.0 * delta)
+	agache = lerpf(agache, 1.0 if agachado else 0.0, suave)
 	var alvo := posicao_camera
+	alvo.y -= 0.45 * agache
+	corpo.position.y = -1.0 - 0.4 * agache
 
 	if is_on_floor() and rapidez > 0.5:
 		fase_passo += rapidez * frequencia_passo * delta
