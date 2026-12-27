@@ -4,11 +4,11 @@ Backrooms Giz é um jogo 3D de exploração e suspense em primeira pessoa feito 
 Godot 4.8. Cada fase gera um labirinto diferente, procura os fusíveis espalhados
 pelo mapa e leva todos até o painel da saída.
 
-> Versão atual: **0.12.0**. Veja as mudanças anteriores no [CHANGELOG](CHANGELOG.md).
+> Versão atual: **0.16.0**. Veja as mudanças anteriores no [CHANGELOG](CHANGELOG.md).
 
 ## Objetivo
 
-1. Explore o labirinto e interaja com os fusíveis.
+1. Explore o labirinto e pegue os fusíveis.
 2. Equipe o fusível e segure o botão de interação no painel da saída por 3 segundos.
 3. Coloque a quantidade de fusíveis exigida no painel para concluir a fase.
 4. Complete novas fases: o mapa, o tema visual, o tamanho e os modificadores mudam.
@@ -23,13 +23,20 @@ Ao concluir uma fase, o jogo registra a maior fase alcançada localmente.
 - As paredes protegidas por uma marca feita pelo jogador não são movidas nas duas
   primeiras mudanças seguintes à marca.
 - Nem todas as marcas no cenário foram feitas por você.
-- O giz é limitado e pode ser usado para riscar paredes. Equipá-lo com **2** no PC
-  ou tocando no slot do giz no Android.
-- O fusível é recolhido automaticamente para o inventário. Equipá-lo com **1** no
+- O giz é limitado e serve para riscar paredes ou ser jogado como distração.
+  Equipe-o com **2** no PC ou tocando no slot do giz no Android.
+- Fusíveis e giz são pegos pelo botão de interação. Equipe o fusível com **1** no
   PC ou tocando no slot do fusível no Android.
 - Fases mais avançadas deixam o labirinto maior e mais complexo, reduzem ou
   alteram a disponibilidade de recursos e adicionam modificadores, como piscadas
   forçadas, apagões, menos giz e marcas falsas.
+
+### O lugar
+
+- São 13 ambientes, do Escritório Amarelo ao Arquivo Subterrâneo.
+- Portas raras aparecem perto de você. Atravesse uma por sua conta e risco.
+- Câmeras nas paredes, luzes de emergência e piscadas forçadas aumentam a tensão.
+- Ao fim da run, o jogo mostra fase, recorde, tempo, paredes travadas e fusíveis.
 
 ## Menu e configurações
 
@@ -38,6 +45,8 @@ configurações aparece durante a pausa da partida:
 
 - Sensibilidade do mouse e do toque (de 0,2 a 3,0)
 - Limite de FPS (até 120; 0 é ilimitado)
+- Resolução 3D (de 50% a 100%)
+- Modo leve para PCs fracos (nos executáveis de PC; reinicia o jogo)
 - Mostrar ou esconder o contador de FPS
 - VSync
 
@@ -125,11 +134,12 @@ godot --headless --export-release "Android" build/jogo.apk
 ```
 
 O script `release.sh` exige uma árvore Git sem alterações, exige que a versão no
-`project.godot` e no preset Android seja a informada, cria os três builds e
+`project.godot` e no preset Android seja a informada e um `version/code` maior que o
+da última release. Depois cria os três builds e
 publica os arquivos no GitHub Releases:
 
 ```bash
-./release.sh 0.12.0 "Notas desta versão"
+./release.sh X.Y.Z "Notas desta versão"
 ```
 
 Antes de executar o script, tenha commitadas as alterações, esteja autenticado
@@ -143,6 +153,7 @@ pela CLI `gh` e tenha o Godot disponível no `PATH`.
 - `modelos/` — modelos 3D do giz e do fusível
 - `sons/` — efeitos sonoros
 - `shaders/` — efeitos de parede, piscada, portal e alucinação
+- `scripts/criatura*.gd` — comportamento, sentidos, memória, sons e corpo da criatura
 - `export_presets.cfg` — configuração dos builds
 - `release.sh` — exportação e criação da release
 - `CHANGELOG.md` — histórico das versões

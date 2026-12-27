@@ -2,19 +2,26 @@
 
 ## 0.16.0
 
-- A criatura agora também enxerga a poucos metros
-- Faz emboscadas perto dos fusíveis e da saída
-- Aprende com o seu jeito de jogar, de uma fase para a outra
-- Grita ao te achar, estala ao desconfiar e lamenta ao desistir
+### Criatura
+
+- Agora também enxerga a poucos metros, à frente dela (menos no apagão)
+- Faz emboscadas, imóvel e em silêncio, perto dos fusíveis e da saída
+- Aprende se você corre, espera parado ou risca muito, de uma fase para a outra
+- Estala ao desconfiar, grita ao te achar e lamenta ao desistir
 - Ouve pelos corredores: paredes abafam o barulho
-- Jogue um giz para distraí-la
-- Mais rápida e mais difícil de despistar
+
+### Dificuldade
+
+- Aparece mais cedo, anda e corre mais rápido e ouve mais longe
+
+### Jogador
+
+- Jogue um giz para distraí-la (G, ou o botão Jogar no Android)
+
+### Correções
+
 - Não atravessa mais quinas de pilar
-
-## 0.15.0
-
-- Criatura mais esperta: corta caminho, procura em volta e lembra onde te ouviu
-- Novo visual e animação da criatura
+- Não trava quando você está atrás de um pilar
 
 ## 0.15.0
 
