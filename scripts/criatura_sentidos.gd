@@ -123,6 +123,7 @@ func caminho_largo(ponto: Vector3) -> bool:
 func raio_livre(de: Vector3, ate: Vector3) -> bool:
 	var raio := PhysicsRayQueryParameters3D.create(de, ate)
 	raio.exclude = [player.get_rid()]
+	raio.collision_mask = 1 # só paredes e pilares
 	return eu.get_world_3d().direct_space_state.intersect_ray(raio).is_empty()
 
 

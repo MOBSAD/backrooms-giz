@@ -68,6 +68,7 @@ func _physics_process(delta: float) -> void:
 
 	var raio := PhysicsRayQueryParameters3D.create(de, ate)
 	raio.exclude = [player.get_rid()]
+	raio.collision_mask = 1
 	var toque := giz.get_world_3d().direct_space_state.intersect_ray(raio)
 	if not toque.is_empty():
 		cair(toque["position"] + toque["normal"] * 0.4)

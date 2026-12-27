@@ -167,6 +167,7 @@ func procurar() -> Node3D:
 
 		var raio := PhysicsRayQueryParameters3D.create(camera.global_position, no.global_position)
 		raio.exclude = [player.get_rid()]
+		raio.collision_mask = 1
 		var batida := camera.get_world_3d().direct_space_state.intersect_ray(raio)
 		if not batida.is_empty() and camera.global_position.distance_to(batida["position"]) < ate.length() - 0.4:
 			continue

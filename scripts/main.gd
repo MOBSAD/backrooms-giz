@@ -112,6 +112,7 @@ func _ready() -> void:
 	criar_giz()
 	criar_saida()
 	Decoracao.espalhar(self)
+	preload("res://scripts/cenario.gd").espalhar(self)
 	criar_piscada()
 	sistemas = Sistemas.new()
 	add_child(sistemas)

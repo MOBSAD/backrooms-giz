@@ -46,6 +46,7 @@ var fov_base: float
 
 func _ready() -> void:
 	add_to_group("player")
+	collision_mask |= 2 # móveis do cenário
 	folego = folego_maximo
 	posicao_camera = camera.position
 	fov_base = camera.fov

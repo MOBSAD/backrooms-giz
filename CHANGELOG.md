@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.17.0
+
+- Móveis e objetos próprios para cada um dos 13 temas
+
 ## 0.16.1
 
 - A criatura não atravessa mais paredes quando o labirinto muda
