@@ -1,5 +1,16 @@
 # Mudanças
 
+## 0.16.0
+
+- A criatura agora também enxerga a poucos metros
+- Faz emboscadas perto dos fusíveis e da saída
+- Aprende com o seu jeito de jogar, de uma fase para a outra
+- Grita ao te achar, estala ao desconfiar e lamenta ao desistir
+- Ouve pelos corredores: paredes abafam o barulho
+- Jogue um giz para distraí-la
+- Mais rápida e mais difícil de despistar
+- Não atravessa mais quinas de pilar
+
 ## 0.15.0
 
 - Criatura mais esperta: corta caminho, procura em volta e lembra onde te ouviu

@@ -46,7 +46,15 @@ principal ou sair do jogo.
 
 ## A criatura
 
-A partir da fase 2 algo caça pelo som. Correr e ofegar chamam atenção; parado, você quase some.
+A partir da fase 2 algo caça você.
+
+- **Ouve:** correr e ofegar chamam atenção; parado, você quase some. Paredes abafam o som.
+- **Vê:** só a poucos metros e na frente dela. No apagão, menos ainda.
+- **Espreita:** às vezes espera imóvel e em silêncio perto de um fusível ou da saída.
+- **Aprende:** lembra dos seus hábitos de uma fase para a outra.
+- **Avisa:** estala quando desconfia, grita quando te acha e lamenta quando desiste.
+
+Jogue um giz para atraí-la para longe. Quanto mais você usa o truque, menos ela cai.
 
 ## Controles
 
@@ -59,6 +67,7 @@ A partir da fase 2 algo caça pelo som. Correr e ofegar chamam atenção; parado
 | Girar a marca         | Rodinha do mouse      | Botão Girar                    |
 | Equipar/guardar item  | 1 = fusível, 2 = giz  | Toque no slot do item          |
 | Interagir/segurar     | F ou clique esquerdo  | Botão Usar                     |
+| Jogar giz (distrair)  | G, com o giz na mão   | Botão Jogar                    |
 | Pausa                 | Esc                   | Botão II no topo ou Voltar     |
 
 ## Download

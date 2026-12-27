@@ -32,24 +32,30 @@ func posicoes() -> Dictionary:
 		"Correr": t - Vector2(260, 90),
 		"Girar": t - Vector2(90, 260),
 		"Usar": t - Vector2(240, 230),
+		"Jogar": t - Vector2(90, 410),
 	}
 
 	# "Usar" só aparece quando há algo para interagir
 	var main := get_parent()
 	if not (main.interacao and main.interacao.alvo):
 		lista.erase("Usar")
+	if not (main.arremesso and main.arremesso.pode_jogar()):
+		lista.erase("Jogar")
 	return lista
 
 
 var tinha_alvo: bool = false
+var podia_jogar: bool = false
 
 
-# Só redesenha quando o botão "Usar" precisa aparecer ou sumir
+# Só redesenha quando "Usar" ou "Jogar" precisam aparecer ou sumir
 func _process(_delta: float) -> void:
 	var main := get_parent()
 	var tem_alvo: bool = main.interacao != null and main.interacao.alvo != null
-	if tem_alvo != tinha_alvo:
+	var pode: bool = main.arremesso != null and main.arremesso.pode_jogar()
+	if tem_alvo != tinha_alvo or pode != podia_jogar:
 		tinha_alvo = tem_alvo
+		podia_jogar = pode
 		queue_redraw()
 
 
@@ -94,6 +100,8 @@ func apertar(nome: String) -> void:
 			Input.action_press("correr")
 		"Usar":
 			Input.action_press("interagir")
+		"Jogar":
+			get_parent().arremesso.jogar()
 
 
 func soltar(dedo: int) -> void:

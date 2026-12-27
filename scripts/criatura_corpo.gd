@@ -47,6 +47,7 @@ var inclinacao: float = 0.22
 var escuta: float = 0.0
 var tique: float = 2.0
 var tranco: float = 0.0
+var agacho: float = 0.0
 
 
 func _ready() -> void:
@@ -108,6 +109,25 @@ func criar_cabeca() -> void:
 		var z := 0.152 - x * x * 8.0
 		queixo.append(osso(Vector3(x, -0.015, z), Vector3(x, 0.028, z + 0.004), 0.009, 0.0, DENTE))
 	mandibula = junta(pescoco, Vector3(0, 0.15, 0.13), queixo)
+	criar_brilho()
+
+
+# Um reflexo no fundo das órbitas: a pista para achá-la numa emboscada
+func criar_brilho() -> void:
+	var claro := StandardMaterial3D.new()
+	claro.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	claro.albedo_color = Color(0.9, 0.8, 0.65)
+	var ponto := SphereMesh.new()
+	ponto.radius = 0.008
+	ponto.height = 0.016
+	ponto.radial_segments = 6
+	ponto.rings = 3
+	ponto.material = claro
+	for lado in [-1.0, 1.0]:
+		var olho := MeshInstance3D.new()
+		olho.mesh = ponto
+		olho.position = Vector3(lado * 0.052, 0.27, 0.283)
+		pescoco.add_child(olho)
 
 
 func criar_braco(lado: float) -> void:
@@ -210,22 +230,26 @@ func junta(pai: Node3D, posicao: Vector3, partes: Array) -> Node3D:
 
 # ---------- animação ----------
 
-func animar(andou: float, delta: float, cacando: bool, ouvindo: bool) -> void:
+func animar(andou: float, delta: float, cacando: bool, ouvindo: bool, espreitando := false) -> void:
 	tempo += delta
 	var suave := 1.0 - exp(-6.0 * delta)
 	forca = move_toward(forca, clampf(andou / maxf(delta, 0.001) / 2.0, 0.0, 1.0), delta * 4.0)
 	ciclo += andou * 2.8
-	inclinacao = lerpf(inclinacao, 0.55 if cacando else 0.22, suave)
+	var curva := 0.55 if cacando else 0.22
+	inclinacao = lerpf(inclinacao, 0.75 if espreitando else curva, suave)
+	agacho = lerpf(agacho, 1.0 if espreitando else 0.0, suave)
+	var quadril := 1.12 - 0.2 * agacho
 
 	var passada := sin(ciclo) * forca
-	tronco.position.y = 1.12 + absf(cos(ciclo)) * 0.05 * forca
+	tronco.position.y = quadril + absf(cos(ciclo)) * 0.05 * forca
 	tronco.rotation = Vector3(inclinacao + sin(tempo * 1.7) * 0.025, passada * 0.12, 0)
 
 	for i in 2:
 		var lado := -1.0 if i == 0 else 1.0
 		var onda := passada * lado
-		quadris[i].rotation.x = -onda * 0.55
-		joelhos[i].rotation.x = maxf(0.0, cos(ciclo) * lado) * 0.9 * forca
+		quadris[i].position.y = quadril
+		quadris[i].rotation.x = -onda * 0.55 - 0.7 * agacho
+		joelhos[i].rotation.x = maxf(0.0, cos(ciclo) * lado) * 0.9 * forca + 1.3 * agacho
 		if cacando: # braços esticados para a frente
 			ombros[i].rotation.x = -inclinacao - 1.15 + sin(tempo * 9.0 + i * 2.0) * 0.14
 			cotovelos[i].rotation.x = -0.5
