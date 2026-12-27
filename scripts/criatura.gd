@@ -60,6 +60,8 @@ func _ready() -> void:
 	add_to_group("criatura")
 	corpo = Corpo.new()
 	add_child(corpo)
+	# Parede mudou: a rota antiga pode atravessá-la, então calcula de novo
+	main.get_node("Mudança").labirinto_mudou.connect(func(_abertas): rota.clear())
 	criar_sons()
 
 

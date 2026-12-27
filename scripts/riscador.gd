@@ -63,6 +63,8 @@ func pode_riscar() -> bool:
 	var main := get_tree().get_first_node_in_group("main")
 	if main.interacao and main.interacao.alvo:
 		return false
+	if not player.is_physics_processing(): # tela de troca de fase
+		return false
 	return inventario.mao == inventario.GIZ and inventario.giz > 0
 
 

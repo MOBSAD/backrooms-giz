@@ -70,7 +70,9 @@ func _process(delta: float) -> void:
 		alvo = novo
 		cancelar()
 
-	var livre := toque or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var livre := player.is_physics_processing() and (
+		toque or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	)
 	aviso.text = ""
 	if alvo and livre:
 		var tecla := "Usar" if toque else "F / clique"

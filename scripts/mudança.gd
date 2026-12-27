@@ -133,7 +133,7 @@ func trocar_parede(camera: Camera3D, no_escuro: bool = false) -> bool:
 	candidatas.shuffle()
 
 	for nova in candidatas:
-		if nova == antiga or visivel(camera, nova, no_escuro):
+		if nova == antiga or visivel(camera, nova, no_escuro) or em_cima_da_criatura(nova):
 			continue
 
 		ligar(nova, false)
@@ -189,6 +189,19 @@ func tudo_alcancavel() -> bool:
 				fila.append(atual + direcao)
 
 	return visitadas.size() == main.passagens.size()
+
+
+# Uma parede nunca cai em cima da criatura
+func em_cima_da_criatura(chave: Vector3i) -> bool:
+	var lados: Array = main.pontas(chave)
+	for criatura in get_tree().get_nodes_in_group("criatura"):
+		if not criatura.ativa:
+			continue
+		var ponto: Vector3 = criatura.global_position
+		ponto.y = 0.0
+		if ponto.distance_to(Geometry3D.get_closest_point_to_segment(ponto, lados[0], lados[1])) < 0.8:
+			return true
+	return false
 
 
 func visivel(camera: Camera3D, chave: Vector3i, no_escuro: bool = false) -> bool:

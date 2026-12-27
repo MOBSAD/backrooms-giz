@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.16.1
+
+- A criatura não atravessa mais paredes quando o labirinto muda
+- "Menu principal" na pausa pede confirmação
+- Não dá mais para riscar ou interagir na tela de troca de fase
+
 ## 0.16.0
 
 ### Criatura

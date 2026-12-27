@@ -6,6 +6,8 @@ var botao_toque: Label
 var caixa_opcoes: Control
 var botao_encerrar: Button
 var confirmando: bool = false
+var botao_menu: Button
+var confirmando_menu: bool = false
 var caixa_fim: VBoxContainer
 var texto_fim: Label
 var tem_toque: bool = DisplayServer.is_touchscreen_available()
@@ -60,7 +62,7 @@ func criar_interface() -> void:
 
 	criar_botao(caixa, "Continuar", alternar)
 	botao_encerrar = criar_botao(caixa, "Encerrar run", encerrar_run)
-	criar_botao(caixa, "Menu principal", ir_ao_menu)
+	botao_menu = criar_botao(caixa, "Menu principal", pedir_menu)
 	criar_botao(caixa, "Sair", get_tree().quit)
 	var versao := Label.new()
 	versao.text = "v%s" % ProjectSettings.get_setting("application/config/version")
@@ -115,6 +117,15 @@ func aplicar_sensibilidade() -> void:
 	player.sensibilidade_mouse = sensi_base * Config.sensibilidade
 
 
+# Na pausa, sair da run pede um segundo toque
+func pedir_menu() -> void:
+	if not confirmando_menu:
+		confirmando_menu = true
+		botao_menu.text = "Toque de novo para sair"
+		return
+	ir_ao_menu()
+
+
 func ir_ao_menu() -> void:
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://cenas/menu.tscn")
@@ -163,6 +174,8 @@ func alternar() -> void:
 	# Fechar o menu cancela a confirmação
 	confirmando = false
 	botao_encerrar.text = "Encerrar run"
+	confirmando_menu = false
+	botao_menu.text = "Menu principal"
 
 
 # Evita que o joystick ou a corrida fiquem presos
