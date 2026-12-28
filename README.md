@@ -4,7 +4,7 @@ Backrooms Giz é um jogo 3D de exploração e suspense em primeira pessoa feito 
 Godot 4.8. Cada fase gera um labirinto diferente, procura os fusíveis espalhados
 pelo mapa e leva todos até o painel da saída.
 
-> Versão atual: **0.16.0**. Veja as mudanças anteriores no [CHANGELOG](CHANGELOG.md).
+> Versão atual: **0.19.0**. Veja as mudanças anteriores no [CHANGELOG](CHANGELOG.md).
 
 ## Objetivo
 
@@ -20,21 +20,25 @@ Ao concluir uma fase, o jogo registra a maior fase alcançada localmente.
 
 - O labirinto muda enquanto você não o observa. Também pode haver apagões, nos
   quais várias paredes mudam no escuro.
+- Os quadrados escuros no chão são carpetes.
 - As paredes protegidas por uma marca feita pelo jogador não são movidas nas duas
   primeiras mudanças seguintes à marca.
 - Nem todas as marcas no cenário foram feitas por você.
 - O giz é limitado e serve para riscar paredes ou ser jogado como distração.
   Equipe-o com **2** no PC ou tocando no slot do giz no Android.
+- Riscar uma parede com giz a protege por duas mudanças. Arremessar giz pode
+  distrair a criatura, mas ela pode aprender a ignorar o truque.
+- Cartazes espalhados pelo labirinto lembram como usar o giz.
 - Fusíveis e giz são pegos pelo botão de interação. Equipe o fusível com **1** no
   PC ou tocando no slot do fusível no Android.
 - Fases mais avançadas deixam o labirinto maior e mais complexo, reduzem ou
   alteram a disponibilidade de recursos e adicionam modificadores, como piscadas
-  forçadas, apagões, menos giz e marcas falsas.
+  forçadas mais frequentes, apagões, menos giz e marcas falsas.
 
 ### O lugar
 
 - São 13 ambientes, do Escritório Amarelo ao Arquivo Subterrâneo.
-- Portas raras aparecem perto de você. Atravesse uma por sua conta e risco.
+- Portais raros mostram o destino antes da travessia. Depois de usados, ficam inativos.
 - Câmeras nas paredes, luzes de emergência e piscadas forçadas aumentam a tensão.
 - Ao fim da run, o jogo mostra fase, recorde, tempo, paredes travadas e fusíveis.
 
@@ -49,6 +53,8 @@ configurações aparece durante a pausa da partida:
 - Modo leve para PCs fracos (nos executáveis de PC; reinicia o jogo)
 - Mostrar ou esconder o contador de FPS
 - VSync
+
+A barra de fôlego fica no canto inferior direito durante a partida.
 
 Na pausa, é possível continuar, encerrar a run com confirmação, voltar ao menu
 principal ou sair do jogo.
@@ -154,7 +160,7 @@ pela CLI `gh` e tenha o Godot disponível no `PATH`.
 - `texturas/` — modelos 2D e ícones usados pela interface e pelos itens
 - `modelos/` — modelos 3D do giz e do fusível
 - `sons/` — efeitos sonoros
-- `shaders/` — efeitos de parede, piscada, portal e alucinação
+- `shaders/` — efeitos de parede e piscada
 - `scripts/criatura*.gd` — comportamento, sentidos, memória, sons e corpo da criatura
 - `export_presets.cfg` — configuração dos builds
 - `release.sh` — exportação e criação da release

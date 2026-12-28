@@ -2,11 +2,11 @@ extends RefCounted
 
 # Cada regra vale da sua fase em diante. Edite só esta tabela.
 const REGRAS := [
-	{"fase": 3, "aviso": "Seus olhos pesam", "piscada_min": 30.0, "piscada_max": 50.0},
+	{"fase": 3, "aviso": "Seus olhos pesam", "piscada_min": 18.0, "piscada_max": 30.0},
 	{"fase": 4, "aviso": "A energia está instável", "chance_apagao": 0.15, "intervalo": 0.85},
 	{"fase": 6, "aviso": "Há menos giz", "giz": 0.6},
 	{"fase": 7, "aviso": "Alguém anda riscando mais", "marcas": 3, "intervalo_marcas": 0.7},
-	{"fase": 9, "aviso": "Difícil manter os olhos abertos", "piscada_min": 18.0, "piscada_max": 30.0},
+	{"fase": 9, "aviso": "Difícil manter os olhos abertos", "piscada_min": 9.0, "piscada_max": 16.0},
 	{"fase": 12, "aviso": "O lugar está inquieto", "chance_apagao": 0.35, "intervalo": 0.7, "giz": 0.4},
 ]
 

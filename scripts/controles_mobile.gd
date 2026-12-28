@@ -27,14 +27,15 @@ func _ready() -> void:
 
 func posicoes() -> Dictionary:
 	var t := get_viewport_rect().size
+	# Grade lateral: duas colunas com espaço para toques simultâneos.
 	var lista := {
-		"Riscar": t - Vector2(110, 110),
-		"Agachar": t - Vector2(265, 90),
-		"Correr": t - Vector2(260, 90),
-		"Girar": t - Vector2(90, 260),
-		"Usar": t - Vector2(240, 230),
-		"Jogar": t - Vector2(90, 410),
-		"Arrastar": t - Vector2(240, 380),
+		"Riscar": t - Vector2(105, 105),
+		"Correr": t - Vector2(255, 105),
+		"Agachar": t - Vector2(105, 255),
+		"Girar": t - Vector2(255, 255),
+		"Usar": t - Vector2(105, 405),
+		"Arrastar": t - Vector2(255, 405),
+		"Jogar": t - Vector2(105, 555),
 	}
 
 	# "Usar" só aparece quando há algo para interagir

@@ -11,7 +11,7 @@ const PainelSaida := preload("res://scripts/painel_saida.gd")
 @export var fusivel_scene: PackedScene
 @export var giz_scene: PackedScene
 @export var quantidade_giz: int = 2
-@export_range(8, 40, 1) var tamanho_maximo: int = 18
+@export_range(8, 40, 1) var tamanho_maximo: int = 14
 @export var lampada_scene: PackedScene
 @export_range(0.0, 0.22) var distorcao: float = 0.2 # 0 = paredes retas
 @onready var transicao: ColorRect = $HUD/Transicao
@@ -79,6 +79,8 @@ var fusiveis_coletados: int = 0
 var terminou: bool = false
 var malha_ponta: CylinderMesh # uma só para todas as paredes
 var malhas_piso: Dictionary = {} # blocos de piso do mesmo tamanho
+var tempo_culling_luzes: float = 0.0
+var lampadas: Array[OmniLight3D] = []
 var ultima_mensagem: String = ""
 var tempo_mensagem: float = 0.0
 var mods: Dictionary
@@ -116,6 +118,7 @@ func _ready() -> void:
 	criar_saida()
 	Decoracao.espalhar(self)
 	preload("res://scripts/cenario.gd").espalhar(self)
+	preload("res://scripts/posteres.gd").espalhar(self)
 	criar_piscada()
 	sistemas = Sistemas.new()
 	add_child(sistemas)
@@ -134,6 +137,10 @@ func _process(delta: float) -> void:
 	if not terminou:
 		Estatisticas.tempo += delta
 	atualizar_mensagem(delta)
+	tempo_culling_luzes += delta
+	if tempo_culling_luzes >= 0.4:
+		tempo_culling_luzes = 0.0
+		atualizar_luzes_proximas()
 
 
 # Toda mensagem nova aparece e some depois de 4 segundos
@@ -385,9 +392,8 @@ func criar_piso(posicao: Vector3, tamanho: Vector3, material: Material) -> void:
 				var nova := BoxMesh.new()
 				nova.size = medida
 				malhas_piso[medida] = nova
-			var malha: BoxMesh = malhas_piso[medida]
 			var visual := MeshInstance3D.new()
-			visual.mesh = malha
+			visual.mesh = malhas_piso[medida]
 			visual.material_override = material
 			visual.position = Vector3(
 				(x + celulas.x / 2.0 - largura / 2.0) * tamanho_celula,
@@ -498,6 +504,19 @@ func ajustar_parede(bloco: Node3D, a: Vector3, b: Vector3) -> void:
 	)
 	(visual.get_child(0) as Node3D).position.x = -comprimento / 2.0
 	(visual.get_child(1) as Node3D).position.x = comprimento / 2.0
+	var occluder := bloco.get_node_or_null("Occluder") as OccluderInstance3D
+	if occluder == null:
+		occluder = OccluderInstance3D.new()
+		occluder.name = "Occluder"
+		bloco.add_child(occluder)
+	var forma := PolygonOccluder3D.new()
+	forma.polygon = PackedVector2Array([
+		Vector2(-comprimento / 2.0, -altura_parede / 2.0),
+		Vector2(comprimento / 2.0, -altura_parede / 2.0),
+		Vector2(comprimento / 2.0, altura_parede / 2.0),
+		Vector2(-comprimento / 2.0, altura_parede / 2.0),
+	])
+	occluder.occluder = forma
 
 	# Marcas levadas para uma parede menor não podem sobrar para fora
 	var limite := maxf(0.0, direcao.length() / 2.0 - 0.35)
@@ -543,7 +562,8 @@ func criar_luzes() -> void:
 		return
 
 	for celula in passagens:
-		if (celula.x + celula.y) % 2 != 0 or randf() < 0.25:
+		# Menos luzes dinâmicas reduz fragmentos iluminados e custo no mobile.
+		if (celula.x + celula.y) % 3 != 0 or randf() < 0.4:
 			continue
 
 		var luz: OmniLight3D = lampada_scene.instantiate()
@@ -551,11 +571,29 @@ func criar_luzes() -> void:
 		luz.light_color = tema["luz"]
 		luz.light_energy = randf_range(0.6, 1.3)
 		luz.omni_range = tamanho_celula * 1.3
-		# Lâmpadas distantes se apagam aos poucos e não custam nada
+		luz.shadow_enabled = false
 		luz.distance_fade_enabled = true
-		luz.distance_fade_begin = maxf(25.0, tamanho_celula * 5.0)
-		luz.distance_fade_length = tamanho_celula
+		luz.distance_fade_begin = 18.0
+		luz.distance_fade_length = 10.0
+		# Lâmpadas distantes se apagam aos poucos e não custam nada
 		add_child(luz)
+		lampadas.append(luz)
+
+
+func atualizar_luzes_proximas() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var proximas: Array[Dictionary] = []
+	for luz in lampadas:
+		var distancia := camera.global_position.distance_squared_to(luz.global_position)
+		proximas.append({"luz": luz, "distancia": distancia})
+	proximas.sort_custom(func(a: Dictionary, b: Dictionary): return a["distancia"] < b["distancia"])
+	for i in proximas.size():
+		var luz: OmniLight3D = proximas[i]["luz"]
+		var ativa: bool = i < 12 and float(proximas[i]["distancia"]) < 42.0 * 42.0
+		# Preserva visibilidade para áudio e lógica de gameplay.
+		luz.light_cull_mask = 0xFFFFFFFF if ativa else 0
 
 
 func posicionar_jogador() -> void:

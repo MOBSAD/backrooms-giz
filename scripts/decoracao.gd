@@ -27,7 +27,6 @@ static func espalhar(main: Node3D) -> void:
 		plano.size = Vector2.ONE * main.tamanho_celula * 0.6
 		plano.material = material(cor)
 		carpetes.append(plano)
-
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.02
 	cone.bottom_radius = 0.18

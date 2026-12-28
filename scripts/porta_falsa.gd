@@ -1,16 +1,22 @@
 extends Node3D
 
-# Sem colisão: atravessar leva para a alucinação
-signal atravessada(retorno: Vector3)
+# Portal de mão única: mostra o destino e fica inativo depois da travessia.
+const LARGURA := 1.26
+const ALTURA := 2.3
+const RESOLUCAO := Vector2i(512, 768)
 
-const SHADER := preload("res://shaders/portal.gdshader")
+var destino: Vector3
+var ativo: bool = true
+var fragmentos: Array[MeshInstance3D] = []
+var abertura: MeshInstance3D
+var viewport_portal: SubViewport
+var camera_portal: Camera3D
+var tempo: float = 0.0
 
 static var batente: StandardMaterial3D
-static var vao: ShaderMaterial
+static var material_inativo: StandardMaterial3D
 
-var retorno: Vector3 # centro da célula ao lado
-var fragmentos: Array[MeshInstance3D] = []
-var tempo: float = 0.0
+@onready var camera_jogador: Camera3D = get_tree().get_first_node_in_group("player").get_node("Camera3D")
 
 
 func spawn(posicao: Vector3, rotacao_y: float) -> void:
@@ -18,25 +24,60 @@ func spawn(posicao: Vector3, rotacao_y: float) -> void:
 	rotation.y = rotacao_y
 
 
-func limpar() -> void:
-	queue_free()
-
-
 func _ready() -> void:
 	if batente == null:
 		batente = StandardMaterial3D.new()
 		batente.albedo_color = Color(0.28, 0.18, 0.1)
-		vao = ShaderMaterial.new()
-		vao.shader = SHADER
+		batente.roughness = 0.85
+	material_inativo = StandardMaterial3D.new()
+	material_inativo.albedo_color = Color(0.035, 0.025, 0.04)
+	material_inativo.roughness = 1.0
 
 	for x in [-0.7, 0.7]:
-		caixa(Vector3(0.14, 2.3, 0.2), Vector3(x, 1.15, 0), batente)
-	caixa(Vector3(1.54, 0.14, 0.2), Vector3(0, 2.37, 0), batente)
-	caixa(Vector3(1.26, 2.3, 0.04), Vector3(0, 1.15, 0), vao)
+		caixa(Vector3(0.14, ALTURA, 0.2), Vector3(x, ALTURA / 2.0, 0), batente)
+	caixa(Vector3(1.54, 0.14, 0.2), Vector3(0, ALTURA + 0.07, 0), batente)
+	criar_abertura()
 
-	# Lascas roxas que saem da porta
 	for i in 6:
-		fragmentos.append(caixa(Vector3(0.09, 0.09, 0.09), Vector3.ZERO, vao))
+		fragmentos.append(caixa(Vector3(0.09, 0.09, 0.09), Vector3.ZERO, material_inativo))
+
+
+func criar_abertura() -> void:
+	viewport_portal = SubViewport.new()
+	viewport_portal.name = "VistaDestino"
+	viewport_portal.size = RESOLUCAO
+	viewport_portal.world_3d = get_world_3d()
+	viewport_portal.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(viewport_portal)
+
+	camera_portal = Camera3D.new()
+	camera_portal.name = "CameraDestino"
+	camera_portal.fov = camera_jogador.fov
+	camera_portal.near = camera_jogador.near
+	camera_portal.far = camera_jogador.far
+	camera_portal.cull_mask = camera_jogador.cull_mask & 0xFFFFFFFD
+	viewport_portal.add_child(camera_portal)
+	camera_portal.current = true
+
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.albedo_texture = viewport_portal.get_texture()
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	material.emission_enabled = true
+	material.emission_texture = viewport_portal.get_texture()
+	material.emission_energy_multiplier = 0.6
+
+	var malha := QuadMesh.new()
+	malha.size = Vector2(LARGURA, ALTURA)
+	malha.material = material
+	abertura = MeshInstance3D.new()
+	abertura.name = "AberturaPortal"
+	abertura.mesh = malha
+	abertura.position.y = ALTURA / 2.0
+	abertura.layers = 2
+	abertura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(abertura)
 
 
 func caixa(tamanho: Vector3, posicao: Vector3, material: Material) -> MeshInstance3D:
@@ -51,15 +92,44 @@ func caixa(tamanho: Vector3, posicao: Vector3, material: Material) -> MeshInstan
 
 
 func _process(delta: float) -> void:
+	if not ativo:
+		return
 	tempo += delta
 	for i in fragmentos.size():
-		var a := tempo * 0.8 + TAU * i / fragmentos.size()
-		fragmentos[i].position = Vector3(cos(a) * 1.0, 1.2 + sin(a) * 1.0, sin(a * 3.0) * 0.35)
+		var angulo := tempo * 0.8 + TAU * i / fragmentos.size()
+		fragmentos[i].position = Vector3(cos(angulo), 1.2 + sin(angulo), sin(angulo * 3.0) * 0.35)
 		fragmentos[i].rotate_y(delta * 3.0)
 
-	var jogador := get_tree().get_first_node_in_group("player") as Node3D
+	# Reaplica a posição e a rotação do olhar através do portal.
+	var destino_transform := Transform3D(global_basis, destino)
+	var meia_volta := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	var mapa := destino_transform * meia_volta * global_transform.affine_inverse()
+	camera_portal.global_transform = mapa * camera_jogador.global_transform
+	camera_portal.fov = camera_jogador.fov
+
+	var jogador := get_tree().get_first_node_in_group("player") as CharacterBody3D
 	var local := to_local(jogador.global_position)
-	if absf(local.x) < 0.65 and absf(local.z) < 0.35:
-		atravessada.emit(retorno)
-		limpar()
-		set_process(false)
+	if local.y > 0.0 and local.y < ALTURA and absf(local.x) < LARGURA * 0.5 and absf(local.z) < 0.35:
+		jogador.global_transform = mapa * jogador.global_transform
+		jogador.velocity = mapa.basis * jogador.velocity
+		desativar()
+
+
+func desativar() -> void:
+	ativo = false
+	viewport_portal.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var material := StandardMaterial3D.new()
+	material.albedo_color = material_inativo.albedo_color
+	material.roughness = 1.0
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var malha := QuadMesh.new()
+	malha.size = Vector2(LARGURA, ALTURA)
+	malha.material = material
+	abertura.mesh = malha
+	for fragmento in fragmentos:
+		fragmento.hide()
+
+
+func limpar() -> void:
+	queue_free()

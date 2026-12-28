@@ -50,7 +50,7 @@ script = ExtResource("1_1bvp3")
 fusivel_scene = ExtResource("5_lquwl")
 giz_scene = ExtResource("3_7mycd")
 quantidade_giz = 5
-tamanho_maximo = 18
+tamanho_maximo = 14
 lampada_scene = ExtResource("4_4c57u")
 distorcao = null
 

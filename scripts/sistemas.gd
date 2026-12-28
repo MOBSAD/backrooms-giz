@@ -3,14 +3,12 @@ extends Node3D
 const CameraFalsa := preload("res://scripts/camera_falsa.gd")
 const PortaFalsa := preload("res://scripts/porta_falsa.gd")
 const LuzesEmergencia := preload("res://scripts/luzes_emergencia.gd")
-const Alucinacao := preload("res://scripts/alucinacao.gd")
 
 const MAX_CAMERAS := 3
 const CHANCE_PORTA := 0.35 # por mudança, quando não há porta no mapa
 
 var porta: PortaFalsa
 var chave_porta: Vector3i
-var alucinacao: Alucinacao
 var luzes: LuzesEmergencia
 var relogio := Timer.new()
 
@@ -22,9 +20,6 @@ func _ready() -> void:
 	luzes = LuzesEmergencia.new()
 	add_child(luzes)
 	criar_cameras()
-	alucinacao = Alucinacao.new()
-	add_child(alucinacao)
-
 	mudanca.labirinto_mudou.connect(_ao_mudar)
 	mudanca.apagao_comecou.connect(_ao_apagar)
 
@@ -52,14 +47,14 @@ func criar_cameras() -> void:
 
 
 func _ao_mudar(_abertas: Array) -> void:
-	# A porta fica até ser atravessada ou a parede voltar ao lugar dela
+	# O portal usado permanece apagado até a parede ser recomposta.
 	if is_instance_valid(porta):
 		if not main.paredes.has(chave_porta):
 			return
 		porta.limpar()
 		porta = null
 
-	if alucinacao.ativa or randf() > CHANCE_PORTA:
+	if randf() > CHANCE_PORTA:
 		return
 
 	# Passagem perto do jogador, mas fora da vista dele
@@ -76,11 +71,19 @@ func _ao_mudar(_abertas: Array) -> void:
 	chave_porta = perto.pick_random()
 	var lados: Array = main.pontas(chave_porta)
 	var direcao: Vector3 = lados[1] - lados[0]
+	var origem: Vector3 = main.posicao_centro(Vector2i(chave_porta.x, chave_porta.y))
+	var destinos: Array = main.celulas_livres().filter(func(c):
+		return c != Vector2i(chave_porta.x, chave_porta.y) and main.posicao_centro(c).distance_to(origem) > main.tamanho_celula * 2.0
+	)
+	if destinos.is_empty():
+		destinos = main.celulas_livres().filter(func(c): return c != Vector2i(chave_porta.x, chave_porta.y))
+	if destinos.is_empty():
+		return
+	var destino: Vector2i = destinos.pick_random()
 	porta = PortaFalsa.new()
-	porta.retorno = main.posicao_centro(Vector2i(chave_porta.x, chave_porta.y))
-	porta.atravessada.connect(alucinacao.entrar)
-	add_child(porta)
+	porta.destino = main.posicao_centro(destino) + Vector3.UP
 	porta.spawn((lados[0] + lados[1]) / 2.0, atan2(-direcao.z, direcao.x))
+	add_child(porta)
 
 
 func _ao_apagar() -> void:

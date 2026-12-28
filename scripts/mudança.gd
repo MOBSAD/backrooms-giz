@@ -54,7 +54,6 @@ func apagao() -> void:
 	ambiente.ambient_light_energy = 0.12
 	ambiente.fog_light_energy = neblina * 0.5
 	get_tree().call_group("lampadas", "ligar", false)
-	main.mensagem.text = "As luzes caíram."
 	apagao_comecou.emit()
 
 	# "false" faz o tempo parar junto com a pausa

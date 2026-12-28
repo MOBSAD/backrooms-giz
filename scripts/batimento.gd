@@ -13,7 +13,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var criatura = get_parent()
 	var main = criatura.main
-	if not criatura.ativa or main.terminou or main.sistemas.alucinacao.ativa:
+	if not criatura.ativa or main.terminou:
 		return
 	var distancia: float = criatura.global_position.distance_to(criatura.player.global_position)
 	espera -= delta

@@ -8,7 +8,7 @@ var sensibilidade: float = 1.0 # multiplicador, vale para mouse e toque
 var limite_fps: int = 60 # 0 = ilimitado
 var mostrar_fps: bool = true
 var vsync: bool = false
-var escala_3d: float = 1.0
+var escala_3d: float = 0.8 if OS.has_feature("mobile") else 1.0
 var modo_leve: bool = false # renderizador Compatibility, só no PC
 var contador: Label
 
@@ -18,13 +18,18 @@ func _ready() -> void:
 	layer = 20
 
 	var config := ConfigFile.new()
-	if config.load(ARQUIVO) == OK:
+	var carregou_config := config.load(ARQUIVO) == OK
+	if carregou_config:
 		sensibilidade = config.get_value("controles", "sensibilidade", sensibilidade)
 		limite_fps = config.get_value("video", "limite_fps", limite_fps)
 		mostrar_fps = config.get_value("video", "mostrar_fps", mostrar_fps)
 		vsync = config.get_value("video", "vsync", vsync)
 		escala_3d = config.get_value("video", "escala_3d", escala_3d)
 		modo_leve = config.get_value("video", "modo_leve", modo_leve)
+	# Atualiza configurações antigas que ainda guardam o padrão 100% no mobile.
+	if OS.has_feature("mobile") and carregou_config and escala_3d >= 1.0:
+		escala_3d = 0.8
+		salvar()
 	# Adiado: a árvore ainda está sendo montada
 	if modo_leve and pode_modo_leve() and not em_modo_leve():
 		reiniciar.call_deferred()
@@ -42,7 +47,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	contador.text = "%d FPS" % Engine.get_frames_per_second()
+	if mostrar_fps:
+		contador.text = "%d FPS" % Engine.get_frames_per_second()
 
 
 func aplicar() -> void:

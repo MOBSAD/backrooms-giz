@@ -6,11 +6,21 @@ const ALCANCE := 2.2
 
 var main: Node3D
 var player: CharacterBody3D
-var mirando: StaticBody3D
-var preso: StaticBody3D
+var mirando: RigidBody3D
+var preso: RigidBody3D
 var distancia: float = 1.0
 var som := AudioStreamPlayer.new()
 var dica := Label.new()
+
+const NOMES := {
+	"mesa": "Mesa", "cadeira": "Cadeira", "arquivo": "Arquivo",
+	"armario": "Armário", "estante": "Estante", "caixas": "Caixas",
+	"barril": "Barril", "entulho": "Entulho", "maca": "Maca",
+	"soro": "Suporte de soro", "espreguicadeira": "Espreguiçadeira",
+	"boia": "Boia", "planta": "Planta", "abajur": "Abajur",
+	"cristal": "Cristal", "cone": "Cone", "pneus": "Pneus",
+	"manequim": "Manequim", "maquina": "Máquina"
+}
 
 
 func _ready() -> void:
@@ -35,6 +45,7 @@ func alternar() -> void:
 		soltar()
 	elif mirando:
 		preso = mirando
+		preso.freeze = true
 		var movel: Node3D = preso.get_parent()
 		var d := movel.global_position - player.global_position
 		distancia = maxf(Vector2(d.x, d.z).length(), 1.1)
@@ -46,6 +57,9 @@ func alternar() -> void:
 func soltar() -> void:
 	if preso:
 		player.remove_collision_exception_with(preso)
+		preso.linear_velocity = Vector3.ZERO
+		preso.angular_velocity = Vector3.ZERO
+		preso.freeze = false
 	preso = null
 	player.arrastando = false
 	som.stop()
@@ -66,18 +80,25 @@ func _physics_process(_delta: float) -> void:
 	var toque := DisplayServer.is_touchscreen_available()
 	if preso:
 		mover()
-		dica.text = "" if toque else "E: soltar"
+		dica.text = "%s: soltar %s" % ["Toque" if toque else "E", nome_movel(preso)]
 	else:
-		dica.text = "E: arrastar" if mirando and not toque else ""
+		dica.text = "%s: arrastar %s" % ["Toque" if toque else "E", nome_movel(mirando)] if mirando else ""
 
 
-func procurar() -> StaticBody3D:
+func nome_movel(corpo: RigidBody3D) -> String:
+	if corpo == null:
+		return "objeto"
+	var nome: String = corpo.get_meta("nome", "objeto")
+	return NOMES.get(nome, nome.capitalize())
+
+
+func procurar() -> RigidBody3D:
 	var camera: Camera3D = player.get_node("Camera3D")
 	var de := camera.global_position
 	var raio := PhysicsRayQueryParameters3D.create(de, de - camera.global_basis.z * ALCANCE, 3)
 	raio.exclude = [player.get_rid()]
 	var achado := player.get_world_3d().direct_space_state.intersect_ray(raio)
-	if achado and achado.collider is StaticBody3D and achado.collider.has_meta("material"):
+	if achado and achado.collider is RigidBody3D and achado.collider.has_meta("material"):
 		return achado.collider
 	return null
 

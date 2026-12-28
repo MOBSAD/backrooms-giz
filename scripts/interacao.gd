@@ -5,6 +5,7 @@ const ALCANCE := 2.6
 var alvo: Node3D
 var progresso: float = 0.0
 var segurando: bool = false
+var bloquear_interacao: bool = false
 var estilo_normal: StyleBox
 var estilo_mao: StyleBoxFlat
 var aviso := Label.new()
@@ -65,7 +66,7 @@ func criar_interface() -> void:
 
 func _process(delta: float) -> void:
 	posicionar()
-	var novo := procurar()
+	var novo: Node3D = procurar()
 	if novo != alvo:
 		alvo = novo
 		cancelar()
@@ -81,11 +82,12 @@ func _process(delta: float) -> void:
 		if alvo.tempo() < 0.0:
 			aviso.text = alvo.texto(inventario)
 			cancelar()
-		if Input.is_action_just_pressed("interagir"):
-			segurando = true
 		if not Input.is_action_pressed("interagir"):
+			bloquear_interacao = false
 			cancelar()
-		if segurando:
+		elif Input.is_action_just_pressed("interagir") and not bloquear_interacao:
+			segurando = true
+		if segurando and not bloquear_interacao:
 			avancar(delta)
 
 	atualizar_slot(slot_fusivel, inventario.fusiveis, inventario.mao == inventario.FUSIVEL)
@@ -134,6 +136,7 @@ func avancar(delta: float) -> void:
 	if progresso >= necessario:
 		var usado := alvo
 		cancelar()
+		bloquear_interacao = true
 		usado.interagir(inventario)
 
 

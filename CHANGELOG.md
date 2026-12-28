@@ -1,5 +1,13 @@
 # Mudanças
 
+## 0.19.0
+
+- Portais mostram o destino antes da travessia e ficam inativos sem desaparecer depois do uso
+- Removida a mecânica de esconder em armários
+- Móveis soltos colidem com o piso e paredes; o aviso de arrasto identifica o objeto
+- Cartazes ajustados para manter o texto dentro do papel
+- Removidos os buracos do piso; os quadrados decorativos voltam a ser carpetes
+
 ## 0.18.0
 
 - Batimentos do coração conforme a criatura se aproxima

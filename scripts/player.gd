@@ -72,7 +72,13 @@ func _ready() -> void:
 	fov_base = camera.fov
 	# Barra fina e sem número
 	barra_folego.show_percentage = false
-	barra_folego.custom_minimum_size = Vector2(200, 8)
+	barra_folego.reparent(get_node("../HUD"))
+	barra_folego.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	barra_folego.offset_left = -232
+	barra_folego.offset_right = -28
+	barra_folego.offset_top = -42
+	barra_folego.offset_bottom = -30
+	barra_folego.custom_minimum_size = Vector2(204, 12)
 	barra_folego.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	barra_folego.modulate.a = 0.0
 	barra_folego.max_value = folego_maximo
@@ -161,7 +167,6 @@ func _physics_process(delta: float) -> void:
 	var input_dir := Input.get_vector(
 		"mover_esquerda", "mover_direita", "mover_cima", "mover_baixo"
 	)
-
 	correndo = (
 		Input.is_action_pressed("correr")
 		and input_dir != Vector2.ZERO

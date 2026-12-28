@@ -82,8 +82,8 @@ func criar_sons() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# Espera a transição de fase e não age no "outro mundo"
-	if main.terminou or not player.is_physics_processing() or main.sistemas.alucinacao.ativa:
+	# Espera a transição de fase e não age com o jogador parado.
+	if main.terminou or not player.is_physics_processing():
 		return
 
 	var real := player.get_real_velocity()
@@ -100,8 +100,8 @@ func _physics_process(delta: float) -> void:
 	surda = maxf(0.0, surda - delta)
 	relogio_sentidos -= delta
 	if relogio_sentidos <= 0.0:
-		relogio_sentidos = 0.1
-		sentir(0.1)
+		relogio_sentidos = 0.2
+		sentir(0.2)
 	manter_sons()
 
 	var alvo := sentidos.plano(player.global_position)
@@ -147,7 +147,7 @@ func aparecer() -> void:
 		var toque := DisplayServer.is_touchscreen_available()
 		aviso = "Com o giz na mão, %s para distraí-la." % ("toque em Jogar" if toque else "aperte G")
 	var como := "Toque em Agachar" if DisplayServer.is_touchscreen_available() else "Aperte C"
-	main.mensagem.text = "Você não está sozinho. %s\n%s para se esconder." % [aviso, como]
+	main.mensagem.text = "Você não está sozinho. %s\n%s para agachar." % [aviso, como]
 
 
 func celula_longe() -> Vector2i:

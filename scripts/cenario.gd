@@ -182,11 +182,15 @@ static func _montar(o: Node3D, nome: String, teto: float) -> void:
 
 	if solido == Vector3.ZERO:
 		return
-	var corpo := StaticBody3D.new()
+	var corpo := RigidBody3D.new()
+	corpo.freeze = true
+	corpo.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	corpo.collision_layer = CAMADA
+	corpo.set_meta("nome", nome)
 	if nome != "cano": # cano é preso na parede
 		corpo.set_meta("material", FEITO_DE.get(nome, "metal"))
-	corpo.collision_mask = 0
+	# Ao soltar, o móvel precisa pousar no piso e parar nas paredes.
+	corpo.collision_mask = 1
 	var forma := CollisionShape3D.new()
 	var caixa := BoxShape3D.new()
 	caixa.size = solido
