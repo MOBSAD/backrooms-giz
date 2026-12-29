@@ -122,7 +122,10 @@ func _input(event: InputEvent) -> void:
 func atualizar_slot(slot: Control, quantidade: int, na_mao: bool) -> void:
 	(slot.get_node("Linha/Qtd") as Label).text = str(quantidade)
 	slot.modulate.a = 1.0 if quantidade > 0 or na_mao else 0.4
-	slot.add_theme_stylebox_override("panel", estilo_mao if na_mao else estilo_normal)
+	# Reaplicar o mesmo estilo a cada quadro refaz o layout à toa
+	var estilo: StyleBox = estilo_mao if na_mao else estilo_normal
+	if slot.get_theme_stylebox("panel") != estilo:
+		slot.add_theme_stylebox_override("panel", estilo)
 
 
 func avancar(delta: float) -> void:

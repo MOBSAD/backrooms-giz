@@ -3,9 +3,10 @@ extends CanvasLayer
 
 const ARQUIVO := "user://config.cfg"
 const FPS_MAXIMO := 120
+const VERSAO_CONFIG := 2 # aumente quando um padrão antigo precisar ser trocado
 
 var sensibilidade: float = 1.0 # multiplicador, vale para mouse e toque
-var limite_fps: int = 60 # 0 = ilimitado
+var limite_fps: int = 120 if OS.has_feature("mobile") else 60 # 0 = ilimitado
 var mostrar_fps: bool = true
 var vsync: bool = false
 var escala_3d: float = 0.8 if OS.has_feature("mobile") else 1.0
@@ -26,9 +27,13 @@ func _ready() -> void:
 		vsync = config.get_value("video", "vsync", vsync)
 		escala_3d = config.get_value("video", "escala_3d", escala_3d)
 		modo_leve = config.get_value("video", "modo_leve", modo_leve)
-	# Atualiza configurações antigas que ainda guardam o padrão 100% no mobile.
-	if OS.has_feature("mobile") and carregou_config and escala_3d >= 1.0:
-		escala_3d = 0.8
+	# Uma vez só: troca os padrões antigos no celular, depois respeita a sua escolha
+	var antiga: bool = carregou_config and config.get_value("video", "versao", 1) < VERSAO_CONFIG
+	if antiga and OS.has_feature("mobile"):
+		if limite_fps == 60:
+			limite_fps = 120
+		if escala_3d >= 1.0:
+			escala_3d = 0.8
 		salvar()
 	# Adiado: a árvore ainda está sendo montada
 	if modo_leve and pode_modo_leve() and not em_modo_leve():
@@ -85,6 +90,7 @@ func margens() -> Rect2:
 func salvar() -> void:
 	var config := ConfigFile.new()
 	config.set_value("controles", "sensibilidade", sensibilidade)
+	config.set_value("video", "versao", VERSAO_CONFIG)
 	config.set_value("video", "limite_fps", limite_fps)
 	config.set_value("video", "mostrar_fps", mostrar_fps)
 	config.set_value("video", "vsync", vsync)

@@ -1,5 +1,12 @@
 # Mudanças
 
+## Próxima versão
+
+- Desempenho: cada móvel do cenário é desenhado de uma vez só
+- Desempenho: o inventário não refaz o layout a cada quadro
+- Celular: limite de FPS padrão passa de 60 para 120
+- Celular: a resolução 3D escolhida nas opções agora é mantida
+
 ## 0.19.0
 
 - Portais mostram o destino antes da travessia e ficam inativos sem desaparecer depois do uso

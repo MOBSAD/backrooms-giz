@@ -40,6 +40,7 @@ const TEMAS := [
 ]
 
 static var cache: Dictionary = {}
+static var material_unico: StandardMaterial3D
 
 
 static func espalhar(main: Node3D) -> void:
@@ -180,6 +181,7 @@ static func _montar(o: Node3D, nome: String, teto: float) -> void:
 			_cil(o, 0.1, 0.6, Vector3(-0.2, 1.5, 0), METAL)
 			solido = Vector3(0.9, 1.3, 0.6)
 
+	_fundir(o)
 	if solido == Vector3.ZERO:
 		return
 	var corpo := RigidBody3D.new()
@@ -198,6 +200,54 @@ static func _montar(o: Node3D, nome: String, teto: float) -> void:
 	forma.position.y = solido.y / 2.0
 	corpo.add_child(forma)
 	o.add_child(corpo)
+
+
+# Junta as peças numa malha só: cada objeto vira um único desenho
+static func _fundir(o: Node3D) -> void:
+	var vertices := PackedVector3Array()
+	var normais := PackedVector3Array()
+	var cores := PackedColorArray()
+	var indices := PackedInt32Array()
+
+	for filho in o.get_children():
+		var v := filho as MeshInstance3D
+		if v == null:
+			continue
+		var dados: Array = (v.mesh as PrimitiveMesh).get_mesh_arrays()
+		var cor: Color = (v.material_override as StandardMaterial3D).albedo_color
+		var t := v.transform
+		var inicio := vertices.size()
+		for i in dados[Mesh.ARRAY_VERTEX].size():
+			vertices.append(t * dados[Mesh.ARRAY_VERTEX][i])
+			normais.append((t.basis * dados[Mesh.ARRAY_NORMAL][i]).normalized())
+			cores.append(cor)
+		for i in dados[Mesh.ARRAY_INDEX]:
+			indices.append(inicio + i)
+		o.remove_child(v)
+		v.free()
+
+	if vertices.is_empty():
+		return
+	if material_unico == null:
+		material_unico = StandardMaterial3D.new()
+		material_unico.vertex_color_use_as_albedo = true
+		material_unico.vertex_color_is_srgb = true
+		material_unico.roughness = 0.85
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normais
+	arrays[Mesh.ARRAY_COLOR] = cores
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var malha := ArrayMesh.new()
+	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	malha.surface_set_material(0, material_unico)
+
+	var unica := MeshInstance3D.new()
+	unica.mesh = malha
+	unica.visibility_range_end = 40.0 # longe, a neblina já esconde
+	o.add_child(unica)
 
 
 static func _peca(pai: Node3D, malha: PrimitiveMesh, posicao: Vector3, cor: Color) -> MeshInstance3D:
