@@ -4,7 +4,7 @@ Backrooms Giz é um jogo 3D de exploração e suspense em primeira pessoa feito 
 Godot 4.8. Cada fase gera um labirinto diferente, procura os fusíveis espalhados
 pelo mapa e leva todos até o painel da saída.
 
-> Versão atual: **0.20.1**. Veja as mudanças anteriores no [CHANGELOG](CHANGELOG.md).
+> Versão atual: **0.21.0**. Veja as mudanças anteriores no [CHANGELOG](CHANGELOG.md).
 
 ## Objetivo
 
@@ -70,7 +70,9 @@ A partir da fase 2 algo caça você.
 - **Ouve:** correr e ofegar chamam atenção; parado, você quase some. Paredes abafam o som.
 - **Vê:** só a poucos metros e na frente dela. No apagão, menos ainda.
 - **Espreita:** às vezes espera imóvel e em silêncio perto de um fusível ou da saída.
-- **Aprende:** lembra dos seus hábitos de uma fase para a outra.
+- **Aprende:** lembra para que lado você vira e como escapou, e se adapta.
+- **Persegue:** te segue em silêncio, ri quando é flagrada e ataca se você der as costas.
+- **Engana:** finge que desistiu e imita o som do seu giz.
 - **Avisa:** estala quando desconfia, grita quando te acha e lamenta quando desiste.
 
 Jogue um giz para atraí-la para longe. Quanto mais você usa o truque, menos ela cai.

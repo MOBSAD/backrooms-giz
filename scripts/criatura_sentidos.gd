@@ -13,7 +13,7 @@ const OUVE_PASSO := 8.0
 const OUVE_PARADO := 1.6
 const OUVE_MOVEL := 16.0 # esbarrão em móvel
 
-const VISAO := 11.0
+const VISAO := 13.0
 const VISAO_CACANDO := 15.0
 const VISAO_EMBOSCADA := 6.0
 const MEIA_LARGURA := 0.35 # do corpo dela, para não raspar em quinas
@@ -105,12 +105,13 @@ func ve_jogador(cacando: bool, emboscada: bool) -> bool:
 		alcance *= 0.5 # no apagão ela enxerga menos
 
 	if player.agachado:
-		alcance *= 0.6
+		# Cada fuga agachado ensina a procurar melhor
+		alcance *= minf(0.9, 0.6 + Memoria.fugas["agachado"] * 0.1)
 
 	if plano(olho).distance_to(plano(alvo)) > alcance:
 		return false
 	if not emboscada: # só o que está na frente
-		var abertura := deg_to_rad(100.0 if cacando else 55.0)
+		var abertura := deg_to_rad(100.0 if cacando else 65.0)
 		if plano(eu.global_basis.z).angle_to(plano(alvo - olho)) > abertura:
 			return false
 	# Agachado, os móveis escondem você

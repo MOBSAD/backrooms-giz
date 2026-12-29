@@ -6,17 +6,18 @@ const Sentidos := preload("res://scripts/criatura_sentidos.gd")
 const Memoria := preload("res://scripts/criatura_memoria.gd")
 const Sons := preload("res://scripts/criatura_sons.gd")
 
-enum Estado { RONDA, DESCONFIADA, CACANDO, PROCURANDO, EMBOSCADA }
+enum Estado { RONDA, DESCONFIADA, CACANDO, PROCURANDO, EMBOSCADA, ESPREITA }
 
 const FASE_MINIMA := 2
 # Na ordem dos estados. O jogador anda a 4 e corre a 7
-const VELOCIDADES := [2.2, 3.6, 5.4, 3.4, 0.0]
+const VELOCIDADES := [2.5, 4.0, 5.8, 3.8, 0.0, 2.6]
+const VELOCIDADE_MAXIMA := 6.6 # abaixo da sua corrida (7): dá para escapar
 const DISTANCIA_PEGAR := 1.1
-const TEMPO_GRITO := 0.7 # parada antes de disparar: é a sua chance de reagir
+const TEMPO_GRITO := 0.45 # parada antes de disparar: é a sua chance de reagir
 const TEMPO_PARA_VER := 0.35
 const OUVE_ARREMESSO := 26.0
 
-var espera_inicial: float = 12.0
+var espera_inicial: float = 8.0
 var ativa: bool = false
 var estado: Estado = Estado.RONDA
 var destino: Vector2i
@@ -45,7 +46,15 @@ var relogio_sentidos: float = 0.0
 var indo_emboscar: bool = false
 var foco_emboscada: Vector3
 var tempo_emboscada: float = 0.0
-var relogio_emboscada: float = 25.0
+var relogio_emboscada: float = 15.0
+
+var relogio_espreita: float = 30.0
+var tempo_espreita: float = 0.0
+var fugindo: bool = false # flagrada espreitando
+var relogio_isca: float = 4.0
+
+var celula_jogador := Vector2i(-1, -1)
+var direcao_jogador := Vector2i.ZERO
 
 @onready var main = get_parent()
 @onready var player: CharacterBody3D = main.get_node("Player")
@@ -78,7 +87,12 @@ func criar_sons() -> void:
 	for som in [passo, respiro, voz]:
 		som.position.y = 1.5
 		add_child(som)
-	sons = {"grito": Sons.grito(), "estalos": Sons.estalos(), "lamento": Sons.lamento()}
+	sons = {
+		"grito": Sons.grito(), "estalos": Sons.estalos(), "lamento": Sons.lamento(),
+		"risada": Sons.risada(),
+		# Imita os seus próprios sons para te atrair
+		"giz": preload("res://sons/giz.ogg"), "item": preload("res://sons/collect.ogg"),
+	}
 
 
 func _physics_process(delta: float) -> void:
@@ -88,6 +102,7 @@ func _physics_process(delta: float) -> void:
 
 	var real := player.get_real_velocity()
 	Memoria.observar(delta, player.correndo, Vector2(real.x, real.z).length())
+	estudar_jogador()
 
 	if not ativa:
 		espera_inicial -= delta
@@ -117,6 +132,8 @@ func _physics_process(delta: float) -> void:
 			olhar_para(pista)
 	elif estado == Estado.EMBOSCADA:
 		esperar(delta)
+	elif estado == Estado.ESPREITA:
+		espreitar(delta, alvo, distancia)
 	elif sabe_onde and sentidos.caminho_largo(alvo):
 		rota.clear()
 		andar(alvo, delta)
@@ -124,10 +141,14 @@ func _physics_process(delta: float) -> void:
 		seguir_rota(delta)
 
 	if estado == Estado.RONDA and not indo_emboscar:
-		relogio_emboscada -= delta
+		var pressa := 1.0 + Memoria.raiva(main.fase)
+		relogio_emboscada -= delta * pressa
+		relogio_espreita -= delta * pressa
 		if relogio_emboscada <= 0.0:
-			relogio_emboscada = randf_range(30.0, 50.0)
+			relogio_emboscada = randf_range(20.0, 35.0)
 			planejar_emboscada()
+		elif relogio_espreita <= 0.0 and distancia > main.tamanho_celula * 2.0:
+			comecar_espreita()
 
 	corpo.animar(
 		global_position.distance_to(antes), delta, estado == Estado.CACANDO,
@@ -162,6 +183,11 @@ func celula_longe() -> Vector2i:
 # ---------- percepção ----------
 
 func sentir(delta: float) -> void:
+	# Espreitando, só a sua corrida tira ela do jogo
+	if estado == Estado.ESPREITA:
+		if player.correndo and sentidos.distancia_sonora(player.global_position, Sentidos.OUVE_CORRIDA) <= Sentidos.OUVE_CORRIDA:
+			cacar(player.global_position)
+		return
 	vendo = sentidos.ve_jogador(estado == Estado.CACANDO, estado == Estado.EMBOSCADA)
 	if vendo:
 		certeza = minf(1.0, certeza + delta / TEMPO_PARA_VER)
@@ -286,7 +312,7 @@ func falar(nome: String) -> void:
 
 # Na emboscada ela fica em silêncio absoluto
 func manter_sons() -> void:
-	if estado == Estado.EMBOSCADA:
+	if estado == Estado.EMBOSCADA or estado == Estado.ESPREITA:
 		respiro.stop()
 		return
 	respiro.pitch_scale = 0.8 if estado == Estado.CACANDO else 0.5
@@ -301,7 +327,13 @@ func chegar() -> void:
 			if sem_pista < 1.0:
 				contornar()
 			else:
+				anotar_fuga()
 				comecar_busca()
+		Estado.ESPREITA:
+			if fugindo:
+				voltar_a_rondar()
+			else:
+				parada = 0.3
 		Estado.DESCONFIADA:
 			comecar_busca()
 		Estado.PROCURANDO:
@@ -335,48 +367,164 @@ func contornar() -> void:
 
 func comecar_busca() -> void:
 	mudar_estado(Estado.PROCURANDO)
-	buscar = vizinhanca(destino, 3, 6)
+	buscar = vizinhanca(destino, 3, 6 + int(Memoria.raiva(main.fase) * 5.0))
 	parada = 1.0
 	if not buscar.is_empty():
 		destino = buscar.pop_front()
 
 
 func voltar_a_rondar() -> void:
+	# Às vezes só finge que desistiu: lamenta e fica esperando em silêncio
+	if estado == Estado.PROCURANDO and randf() < 0.25 + Memoria.raiva(main.fase) * 0.35:
+		falar("lamento")
+		tempo_emboscada = randf_range(7.0, 12.0)
+		mudar_estado(Estado.EMBOSCADA)
+		olhar_para(pista)
+		return
+	fugindo = false
 	mudar_estado(Estado.RONDA)
 	parada = 1.0
 	destino = escolher_ronda()
 
 
-# Espera parada perto de um fusível ou do painel
+# Adivinha o seu próximo objetivo e espera no caminho até ele
 func planejar_emboscada() -> void:
-	var pontos := get_tree().get_nodes_in_group("interagivel")
-	if pontos.is_empty() or randf() > 0.6:
+	var item := proximo_objetivo()
+	if item == null:
 		return
-	var item: Node3D = pontos.pick_random()
-	if main.fusiveis_coletados >= main.quantidade_fusiveis:
-		for ponto in pontos:
-			if "colocados" in ponto: # o painel da saída
-				item = ponto
-
-	var celula := celula_de(item.global_position)
-	var opcoes: Array[Vector2i] = []
-	for direcao in main.passagens[celula]:
-		var vizinha: Vector2i = celula + direcao
+	var caminho := caminho_entre(celula_de(player.global_position), celula_de(item.global_position))
+	var aqui := sentidos.plano(player.global_position)
+	for i in range(1, caminho.size()):
 		# Nunca bem do seu lado
-		if main.posicao_centro(vizinha).distance_to(sentidos.plano(player.global_position)) > main.tamanho_celula * 2.5:
-			opcoes.append(vizinha)
-	if opcoes.is_empty():
-		return
+		if main.posicao_centro(caminho[i]).distance_to(aqui) > main.tamanho_celula * 2.0:
+			destino = caminho[i]
+			foco_emboscada = main.posicao_centro(caminho[i - 1])
+			indo_emboscar = true
+			return
 
-	destino = opcoes.pick_random()
-	foco_emboscada = main.posicao_centro(celula)
-	indo_emboscar = true
+
+# O fusível mais perto de você; com todos na mão, o painel
+func proximo_objetivo() -> Node3D:
+	var painel: Node3D = null
+	var perto: Node3D = null
+	for ponto in get_tree().get_nodes_in_group("interagivel"):
+		if "colocados" in ponto:
+			painel = ponto
+		elif ponto.scene_file_path.ends_with("fusivel.tscn"):
+			if perto == null or ponto.global_position.distance_to(player.global_position) < perto.global_position.distance_to(player.global_position):
+				perto = ponto
+	if perto == null or main.fusiveis_coletados >= main.quantidade_fusiveis:
+		return painel
+	return perto
+
+
+func caminho_entre(de: Vector2i, ate: Vector2i) -> Array[Vector2i]:
+	var veio := {de: de}
+	var fila: Array[Vector2i] = [de]
+	while not fila.is_empty() and not veio.has(ate):
+		var atual: Vector2i = fila.pop_front()
+		for direcao in main.passagens[atual]:
+			if not veio.has(atual + direcao):
+				veio[atual + direcao] = atual
+				fila.append(atual + direcao)
+	var caminho: Array[Vector2i] = []
+	if veio.has(ate):
+		var celula := ate
+		while celula != de:
+			caminho.push_front(celula)
+			celula = veio[celula]
+		caminho.push_front(de)
+	return caminho
 
 
 func esperar(delta: float) -> void:
 	tempo_emboscada -= delta
+	relogio_isca -= delta
+	if relogio_isca <= 0.0:
+		relogio_isca = randf_range(5.0, 9.0)
+		if main.fase >= 3 or Memoria.raiva(main.fase) > 0.0:
+			falar("giz" if randf() < 0.5 else "item")
 	if tempo_emboscada <= 0.0:
 		voltar_a_rondar()
+
+
+# ---------- crueldade ----------
+
+# Segue você em silêncio e fica olhando
+func comecar_espreita() -> void:
+	relogio_espreita = randf_range(35.0, 55.0)
+	tempo_espreita = randf_range(18.0, 28.0)
+	fugindo = false
+	indo_emboscar = false
+	rota.clear()
+	mudar_estado(Estado.ESPREITA)
+
+
+func espreitar(delta: float, alvo: Vector3, distancia: float) -> void:
+	if fugindo:
+		seguir_rota(delta)
+		return
+	tempo_espreita -= delta
+	var camera := get_viewport().get_camera_3d()
+	var ate := global_position + Vector3(0, 1.5, 0) - camera.global_position
+	var angulo := (-camera.global_basis.z).angle_to(ate)
+
+	# Flagrada: ri na sua cara e some
+	if angulo < deg_to_rad(35.0) and distancia < 20.0 and sentidos.linha_livre(alvo):
+		falar("risada")
+		fugindo = true
+		parada = 0.9
+		rota.clear()
+		destino = celula_longe()
+		return
+
+	# De costas e perto: bote
+	var de_costas := angulo > deg_to_rad(110.0)
+	if distancia < main.tamanho_celula * 1.4 and de_costas and sentidos.linha_livre(alvo):
+		cacar(player.global_position)
+	elif tempo_espreita <= 0.0:
+		voltar_a_rondar()
+	elif distancia < main.tamanho_celula * 1.7 and sentidos.linha_livre(alvo):
+		olhar_para(alvo)
+	else:
+		destino = celula_de(player.global_position)
+		seguir_rota(delta)
+
+
+# ---------- aprendizado ----------
+
+# Anota para onde você vira e por onde costuma andar
+func estudar_jogador() -> void:
+	var celula := celula_de(player.global_position)
+	if celula == celula_jogador:
+		return
+	var passo := celula - celula_jogador
+	celula_jogador = celula
+	if passo.length_squared() != 1: # começo da fase ou portal
+		direcao_jogador = Vector2i.ZERO
+		return
+	if direcao_jogador != Vector2i.ZERO:
+		Memoria.anotar_virada(direcao_jogador, passo)
+	direcao_jogador = passo
+	suspeita[celula] = suspeita.get(celula, 0.0) + 0.08
+
+
+func anotar_fuga() -> void:
+	var como := "longe"
+	if player.agachado:
+		como = "agachado"
+	elif player.correndo or player.exausto:
+		como = "correndo"
+	Memoria.fugas[como] += 1
+
+
+func velocidade() -> float:
+	var raiva := Memoria.raiva(main.fase)
+	if estado == Estado.CACANDO:
+		return minf(VELOCIDADE_MAXIMA, VELOCIDADES[estado] + Memoria.fugas["correndo"] * 0.25 + raiva * 0.3)
+	if estado == Estado.ESPREITA:
+		return 5.5 if fugindo else VELOCIDADES[estado]
+	return VELOCIDADES[estado] * (1.0 + raiva * 0.2)
 
 
 # Caçando de longe, mira à frente para cortar o caminho
@@ -389,10 +537,22 @@ func prever() -> Vector2i:
 	var direcao := Vector2i(0, 1 if rumo.z > 0.0 else -1)
 	if absf(rumo.x) > absf(rumo.z):
 		direcao = Vector2i(1 if rumo.x > 0.0 else -1, 0)
-	for i in (3 if Memoria.corredor() else 2):
-		if not main.passagens[celula].has(direcao):
+
+	# Segue o seu costume: a curva favorita primeiro, depois reto
+	var favorita := Memoria.virada_favorita()
+	for i in 2 + int(Memoria.raiva(main.fase) * 2.0) + (1 if Memoria.corredor() else 0):
+		var achou := false
+		for virada in [favorita, 0, 1, -1]:
+			var proxima := direcao
+			if virada != 0:
+				proxima = Vector2i(-direcao.y, direcao.x) * virada
+			if main.passagens[celula].has(proxima):
+				direcao = proxima
+				celula += proxima
+				achou = true
+				break
+		if not achou:
 			break
-		celula += direcao
 	return celula
 
 
@@ -455,7 +615,9 @@ func seguir_rota(delta: float) -> void:
 func andar(ponto: Vector3, delta: float) -> void:
 	var antes := global_position
 	olhar_para(ponto)
-	global_position = antes.move_toward(ponto, VELOCIDADES[estado] * delta)
+	global_position = antes.move_toward(ponto, velocidade() * delta)
+	if estado == Estado.ESPREITA:
+		return # pés silenciosos
 
 	andado += global_position.distance_to(antes)
 	if andado > 1.3:

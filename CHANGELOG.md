@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.21.0
+
+- Criatura mais agressiva: mais rápida, vê mais longe e reage antes
+- Aprende suas curvas e seus jeitos de fugir
+- Espreita em silêncio, finge desistir e usa sons como isca
+- Emboscadas no caminho do seu próximo objetivo
+
 ## 0.20.1
 
 - Desempenho: o portal só desenha o destino quando está à vista
