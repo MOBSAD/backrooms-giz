@@ -2,6 +2,7 @@
 
 ## Próxima versão
 
+- Opção de microfone: a criatura ouve a sua voz (desligada por padrão)
 - Desempenho: cada móvel do cenário é desenhado de uma vez só
 - Desempenho: o inventário não refaz o layout a cada quadro
 - Celular: limite de FPS padrão passa de 60 para 120

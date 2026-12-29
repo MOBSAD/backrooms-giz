@@ -71,6 +71,14 @@ A partir da fase 2 algo caça você.
 
 Jogue um giz para atraí-la para longe. Quanto mais você usa o truque, menos ela cai.
 
+### Microfone
+
+Ligue **Microfone (ela ouve você)** nas opções e fique em silêncio: falar faz a
+criatura vir olhar, gritar faz ela caçar. A barra no alto mostra o volume e fica
+vermelha quando ela pode ouvir. Use fone de ouvido, para o som do jogo não entrar
+no microfone. O áudio não é gravado nem enviado. No Android, o jogo pede a
+permissão quando você liga a opção.
+
 ## Controles
 
 | Ação                  | PC                    | Android                        |

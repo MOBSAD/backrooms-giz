@@ -11,6 +11,9 @@ var mostrar_fps: bool = true
 var vsync: bool = false
 var escala_3d: float = 0.8 if OS.has_feature("mobile") else 1.0
 var modo_leve: bool = false # renderizador Compatibility, só no PC
+var usar_microfone: bool = false # a criatura ouve você
+var sensibilidade_microfone: float = 0.5
+var microfone: Node
 var contador: Label
 
 
@@ -27,6 +30,8 @@ func _ready() -> void:
 		vsync = config.get_value("video", "vsync", vsync)
 		escala_3d = config.get_value("video", "escala_3d", escala_3d)
 		modo_leve = config.get_value("video", "modo_leve", modo_leve)
+		usar_microfone = config.get_value("audio", "usar_microfone", usar_microfone)
+		sensibilidade_microfone = config.get_value("audio", "sensibilidade_microfone", sensibilidade_microfone)
 	# Uma vez só: troca os padrões antigos no celular, depois respeita a sua escolha
 	var antiga: bool = carregou_config and config.get_value("video", "versao", 1) < VERSAO_CONFIG
 	if antiga and OS.has_feature("mobile"):
@@ -47,6 +52,8 @@ func _ready() -> void:
 	contador.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	contador.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	posicionar_contador()
+	microfone = preload("res://scripts/microfone.gd").new()
+	add_child(microfone)
 	get_viewport().size_changed.connect(posicionar_contador)
 	aplicar()
 
@@ -96,6 +103,8 @@ func salvar() -> void:
 	config.set_value("video", "vsync", vsync)
 	config.set_value("video", "escala_3d", escala_3d)
 	config.set_value("video", "modo_leve", modo_leve)
+	config.set_value("audio", "usar_microfone", usar_microfone)
+	config.set_value("audio", "sensibilidade_microfone", sensibilidade_microfone)
 	config.save(ARQUIVO)
 
 
@@ -167,6 +176,21 @@ func criar_opcoes(pai: Node, ao_mudar_sensi: Callable = Callable()) -> void:
 		aplicar()
 		salvar())
 	pai.add_child(caixa_vsync)
+
+	var caixa_mic := CheckButton.new()
+	caixa_mic.text = "Microfone (ela ouve você)"
+	caixa_mic.button_pressed = usar_microfone
+	caixa_mic.toggled.connect(func(ligado: bool):
+		usar_microfone = ligado
+		microfone.aplicar()
+		salvar())
+	pai.add_child(caixa_mic)
+
+	var texto_mic := _texto(pai, "Sensibilidade do microfone: %d%%" % roundi(sensibilidade_microfone * 100.0))
+	_barra(pai, 0.0, 1.0, 0.05, sensibilidade_microfone, func(valor: float):
+		sensibilidade_microfone = valor
+		texto_mic.text = "Sensibilidade do microfone: %d%%" % roundi(valor * 100.0)
+		salvar())
 
 
 func _nome_limite() -> String:

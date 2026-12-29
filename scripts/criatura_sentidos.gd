@@ -62,6 +62,7 @@ func barulho() -> float:
 		alcance = maxf(alcance, OUVE_ITEM)
 	giz_antes = inventario.giz
 	fusiveis_antes = inventario.fusiveis
+	alcance = maxf(alcance, Config.microfone.alcance()) # a sua voz de verdade
 	if main.interacao.progresso > 0.0:
 		alcance = maxf(alcance, OUVE_PAINEL)
 	return alcance
