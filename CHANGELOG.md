@@ -2,6 +2,7 @@
 
 ## Próxima versão
 
+- Ajuste de volume nas opções
 - Tela própria para calibrar o microfone
 - Opção de microfone: a criatura ouve a sua voz (ligada por padrão, com ajuste automático ao ruído)
 - Desempenho: cada móvel do cenário é desenhado de uma vez só

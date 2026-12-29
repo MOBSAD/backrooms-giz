@@ -9,6 +9,7 @@ var sensibilidade: float = 1.0 # multiplicador, vale para mouse e toque
 var limite_fps: int = 120 if OS.has_feature("mobile") else 60 # 0 = ilimitado
 var mostrar_fps: bool = true
 var vsync: bool = false
+var volume: float = 1.0 # volume geral do jogo, de 0 a 1
 var escala_3d: float = 0.8 if OS.has_feature("mobile") else 1.0
 var modo_leve: bool = false # renderizador Compatibility, só no PC
 var usar_microfone: bool = true # a criatura ouve você
@@ -29,6 +30,7 @@ func _ready() -> void:
 		limite_fps = config.get_value("video", "limite_fps", limite_fps)
 		mostrar_fps = config.get_value("video", "mostrar_fps", mostrar_fps)
 		vsync = config.get_value("video", "vsync", vsync)
+		volume = config.get_value("audio", "volume", volume)
 		escala_3d = config.get_value("video", "escala_3d", escala_3d)
 		modo_leve = config.get_value("video", "modo_leve", modo_leve)
 		usar_microfone = config.get_value("audio", "usar_microfone", usar_microfone)
@@ -69,6 +71,9 @@ func _process(_delta: float) -> void:
 
 
 func aplicar() -> void:
+	# Barramento 0 é o geral; a captura do microfone não é afetada
+	AudioServer.set_bus_mute(0, volume <= 0.0)
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.001)))
 	Engine.max_fps = limite_fps
 	# Só o 3D diminui; o HUD continua nítido
 	get_tree().root.scaling_3d_scale = escala_3d
@@ -106,6 +111,7 @@ func salvar() -> void:
 	config.set_value("video", "limite_fps", limite_fps)
 	config.set_value("video", "mostrar_fps", mostrar_fps)
 	config.set_value("video", "vsync", vsync)
+	config.set_value("audio", "volume", volume)
 	config.set_value("video", "escala_3d", escala_3d)
 	config.set_value("video", "modo_leve", modo_leve)
 	config.set_value("audio", "usar_microfone", usar_microfone)
@@ -139,6 +145,13 @@ func criar_opcoes(pai: Node, ao_mudar_sensi: Callable = Callable()) -> void:
 		texto_sensi.text = "Sensibilidade: %.1f" % valor
 		if ao_mudar_sensi.is_valid():
 			ao_mudar_sensi.call()
+		salvar())
+
+	var texto_volume := _texto(pai, "Volume: %d%%" % roundi(volume * 100.0))
+	_barra(pai, 0.0, 1.0, 0.05, volume, func(valor: float):
+		volume = valor
+		texto_volume.text = "Volume: %d%%" % roundi(valor * 100.0)
+		aplicar()
 		salvar())
 
 	var texto_fps := _texto(pai, _nome_limite())

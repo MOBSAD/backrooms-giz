@@ -48,6 +48,7 @@ O menu principal contém **Jogar**, **Configurações** e **Sair**. O mesmo pain
 configurações aparece durante a pausa da partida:
 
 - Sensibilidade do mouse e do toque (de 0,2 a 3,0)
+- Volume geral (de 0% a 100%)
 - Limite de FPS (até 120; 0 é ilimitado)
 - Resolução 3D (de 50% a 100%)
 - Modo leve para PCs fracos (nos executáveis de PC; reinicia o jogo)
