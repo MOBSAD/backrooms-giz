@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.21.1
+
+- Microfone vira uma barra em pé no canto inferior esquerdo, sem texto
+- Interface sem dicas de teclas, sem o texto de arrastar móveis e sem o aviso "AGACHADO"
+
 ## 0.21.0
 
 - Criatura mais agressiva: mais rápida, vê mais longe e reage antes
