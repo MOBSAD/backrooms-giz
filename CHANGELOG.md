@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.20.1
+
+- Desempenho: o portal só desenha o destino quando está à vista
+- Desempenho: pontas das paredes distantes não são desenhadas
+- Desempenho: o apagão move uma parede por vez
+- Desempenho: sons da criatura são gerados uma vez só
+
 ## 0.20.0
 
 - Opções separadas em Gráficos, Áudio e Jogabilidade

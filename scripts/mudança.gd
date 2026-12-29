@@ -64,6 +64,11 @@ func apagao() -> void:
 	for i in range(trocas_apagao):
 		if trocar_parede(get_viewport().get_camera_3d()):
 			mudou = true
+			# A rota antiga da criatura pode atravessar a parede nova
+			for criatura in get_tree().get_nodes_in_group("criatura"):
+				criatura.rota.clear()
+		# Uma troca por vez, para não travar o quadro
+		await get_tree().create_timer(0.05, false).timeout
 	if mudou and som.stream:
 		som.play()
 	avisar_mudanca()

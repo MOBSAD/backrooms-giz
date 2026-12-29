@@ -483,6 +483,9 @@ func criar_parede(a: Vector3, b: Vector3) -> StaticBody3D:
 		var visual := MeshInstance3D.new()
 		visual.mesh = malha_ponta
 		visual.material_override = materiais["parede"]
+		# De longe a quina quase não aparece: poupa dois desenhos por parede
+		visual.visibility_range_end = 24.0
+		visual.visibility_range_end_margin = 2.0
 		bloco.get_child(0).add_child(visual)
 
 	ajustar_parede(bloco, a, b)

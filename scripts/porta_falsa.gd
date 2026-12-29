@@ -3,7 +3,9 @@ extends Node3D
 # Portal de mão única: mostra o destino e fica inativo depois da travessia.
 const LARGURA := 1.26
 const ALTURA := 2.3
-const RESOLUCAO := Vector2i(512, 768)
+const RESOLUCAO := Vector2i(384, 576)
+const VISTA_PERTO := 4.0 # colado no portal, sempre atualiza
+const VISTA_LONGE := 20.0
 
 var destino: Vector3
 var ativo: bool = true
@@ -47,7 +49,7 @@ func criar_abertura() -> void:
 	viewport_portal.name = "VistaDestino"
 	viewport_portal.size = RESOLUCAO
 	viewport_portal.world_3d = get_world_3d()
-	viewport_portal.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport_portal.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(viewport_portal)
 
 	camera_portal = Camera3D.new()
@@ -100,6 +102,11 @@ func _process(delta: float) -> void:
 		fragmentos[i].position = Vector3(cos(angulo), 1.2 + sin(angulo), sin(angulo * 3.0) * 0.35)
 		fragmentos[i].rotate_y(delta * 3.0)
 
+	# Só desenha o destino quando dá para ver o portal
+	viewport_portal.render_target_update_mode = (
+		SubViewport.UPDATE_ALWAYS if a_vista() else SubViewport.UPDATE_DISABLED
+	)
+
 	# Reaplica a posição e a rotação do olhar através do portal.
 	var destino_transform := Transform3D(global_basis, destino)
 	var meia_volta := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
@@ -113,6 +120,26 @@ func _process(delta: float) -> void:
 		jogador.global_transform = mapa * jogador.global_transform
 		jogador.velocity = mapa.basis * jogador.velocity
 		desativar()
+
+
+# Perto, ou na tela e sem parede na frente
+func a_vista() -> bool:
+	var olho := camera_jogador.global_position
+	var distancia := olho.distance_to(to_global(Vector3(0, ALTURA / 2.0, 0)))
+	if distancia < VISTA_PERTO:
+		return true
+	if distancia > VISTA_LONGE:
+		return false
+
+	var espaco := get_world_3d().direct_space_state
+	var na_tela := false
+	var livre := false
+	for x in [-0.55, 0.0, 0.55]:
+		for y in [0.2, ALTURA / 2.0, ALTURA - 0.2]:
+			var ponto := to_global(Vector3(x, y, 0))
+			na_tela = na_tela or camera_jogador.is_position_in_frustum(ponto)
+			livre = livre or espaco.intersect_ray(PhysicsRayQueryParameters3D.create(olho, ponto, 1)).is_empty()
+	return na_tela and livre
 
 
 func desativar() -> void:
