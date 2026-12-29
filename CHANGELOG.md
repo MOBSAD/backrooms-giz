@@ -2,6 +2,7 @@
 
 ## Próxima versão
 
+- Opções separadas em Gráficos, Áudio e Jogabilidade
 - Ajuste de volume nas opções
 - Tela própria para calibrar o microfone
 - Opção de microfone: a criatura ouve a sua voz (ligada por padrão, com ajuste automático ao ruído)

@@ -47,6 +47,9 @@ Ao concluir uma fase, o jogo registra a maior fase alcançada localmente.
 O menu principal contém **Jogar**, **Configurações** e **Sair**. O mesmo painel de
 configurações aparece durante a pausa da partida:
 
+As opções são separadas em **Gráficos**, **Áudio** (volume e microfone) e
+**Jogabilidade**:
+
 - Sensibilidade do mouse e do toque (de 0,2 a 3,0)
 - Volume geral (de 0% a 100%)
 - Limite de FPS (até 120; 0 é ilimitado)

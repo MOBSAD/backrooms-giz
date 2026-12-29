@@ -139,30 +139,37 @@ func reiniciar() -> void:
 
 # Controles de configuração, usados no menu principal e na pausa
 func criar_opcoes(pai: Node, ao_mudar_sensi: Callable = Callable()) -> void:
-	var texto_sensi := _texto(pai, "Sensibilidade: %.1f" % sensibilidade)
-	_barra(pai, 0.2, 3.0, 0.1, sensibilidade, func(valor: float):
+	var categorias := VBoxContainer.new()
+	categorias.add_theme_constant_override("separation", 12)
+	pai.add_child(categorias)
+	var graficos := _submenu(pai, categorias, "Gráficos")
+	var audio := _submenu(pai, categorias, "Áudio")
+	var jogo := _submenu(pai, categorias, "Jogabilidade")
+
+	var texto_sensi := _texto(jogo, "Sensibilidade: %.1f" % sensibilidade)
+	_barra(jogo, 0.2, 3.0, 0.1, sensibilidade, func(valor: float):
 		sensibilidade = valor
 		texto_sensi.text = "Sensibilidade: %.1f" % valor
 		if ao_mudar_sensi.is_valid():
 			ao_mudar_sensi.call()
 		salvar())
 
-	var texto_volume := _texto(pai, "Volume: %d%%" % roundi(volume * 100.0))
-	_barra(pai, 0.0, 1.0, 0.05, volume, func(valor: float):
+	var texto_volume := _texto(audio, "Volume: %d%%" % roundi(volume * 100.0))
+	_barra(audio, 0.0, 1.0, 0.05, volume, func(valor: float):
 		volume = valor
 		texto_volume.text = "Volume: %d%%" % roundi(valor * 100.0)
 		aplicar()
 		salvar())
 
-	var texto_fps := _texto(pai, _nome_limite())
-	_barra(pai, 0, FPS_MAXIMO, 5, limite_fps, func(valor: float):
+	var texto_fps := _texto(graficos, _nome_limite())
+	_barra(graficos, 0, FPS_MAXIMO, 5, limite_fps, func(valor: float):
 		limite_fps = int(valor)
 		texto_fps.text = _nome_limite()
 		aplicar()
 		salvar())
 
-	var texto_escala := _texto(pai, "Resolução 3D: %d%%" % roundi(escala_3d * 100.0))
-	_barra(pai, 0.5, 1.0, 0.05, escala_3d, func(valor: float):
+	var texto_escala := _texto(graficos, "Resolução 3D: %d%%" % roundi(escala_3d * 100.0))
+	_barra(graficos, 0.5, 1.0, 0.05, escala_3d, func(valor: float):
 		escala_3d = valor
 		texto_escala.text = "Resolução 3D: %d%%" % roundi(valor * 100.0)
 		aplicar()
@@ -176,7 +183,7 @@ func criar_opcoes(pai: Node, ao_mudar_sensi: Callable = Callable()) -> void:
 			modo_leve = ligado
 			salvar()
 			reiniciar())
-		pai.add_child(leve)
+		graficos.add_child(leve)
 
 	var caixa := CheckButton.new()
 	caixa.text = "Mostrar FPS"
@@ -185,7 +192,7 @@ func criar_opcoes(pai: Node, ao_mudar_sensi: Callable = Callable()) -> void:
 		mostrar_fps = ligado
 		aplicar()
 		salvar())
-	pai.add_child(caixa)
+	graficos.add_child(caixa)
 
 	var caixa_vsync := CheckButton.new()
 	caixa_vsync.text = "VSync"
@@ -194,14 +201,44 @@ func criar_opcoes(pai: Node, ao_mudar_sensi: Callable = Callable()) -> void:
 		vsync = ligado
 		aplicar()
 		salvar())
-	pai.add_child(caixa_vsync)
+	graficos.add_child(caixa_vsync)
 
 	var botao_mic := Button.new()
 	botao_mic.text = "Microfone e calibração"
 	botao_mic.custom_minimum_size = Vector2(320, 48)
 	botao_mic.pressed.connect(func():
 		add_child(preload("res://scripts/microfone_menu.gd").new()))
-	pai.add_child(botao_mic)
+	audio.add_child(botao_mic)
+
+
+# Cria a página de uma categoria e o botão que leva até ela
+func _submenu(pai: Node, categorias: Control, nome: String) -> VBoxContainer:
+	var pagina := VBoxContainer.new()
+	pagina.add_theme_constant_override("separation", 8)
+	pagina.hide()
+	pai.add_child(pagina)
+	_texto(pagina, nome).add_theme_font_size_override("font_size", 28)
+
+	var abrir := Button.new()
+	abrir.text = nome
+	abrir.custom_minimum_size = Vector2(320, 56)
+	abrir.pressed.connect(func():
+		categorias.hide()
+		pagina.show())
+	categorias.add_child(abrir)
+
+	var conteudo := VBoxContainer.new()
+	conteudo.add_theme_constant_override("separation", 8)
+	pagina.add_child(conteudo)
+
+	var voltar := Button.new()
+	voltar.text = "‹ Categorias"
+	voltar.custom_minimum_size = Vector2(320, 48)
+	voltar.pressed.connect(func():
+		pagina.hide()
+		categorias.show())
+	pagina.add_child(voltar)
+	return conteudo
 
 
 func _nome_limite() -> String:
