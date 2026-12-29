@@ -10,30 +10,12 @@ var mirando: RigidBody3D
 var preso: RigidBody3D
 var distancia: float = 1.0
 var som := AudioStreamPlayer.new()
-var dica := Label.new()
-
-const NOMES := {
-	"mesa": "Mesa", "cadeira": "Cadeira", "arquivo": "Arquivo",
-	"armario": "Armário", "estante": "Estante", "caixas": "Caixas",
-	"barril": "Barril", "entulho": "Entulho", "maca": "Maca",
-	"soro": "Suporte de soro", "espreguicadeira": "Espreguiçadeira",
-	"boia": "Boia", "planta": "Planta", "abajur": "Abajur",
-	"cristal": "Cristal", "cone": "Cone", "pneus": "Pneus",
-	"manequim": "Manequim", "maquina": "Máquina"
-}
-
 
 func _ready() -> void:
 	main = get_parent()
 	player = main.get_node("Player")
 	add_child(som)
 	som.volume_db = -6.0
-	var camada := CanvasLayer.new()
-	add_child(camada)
-	camada.add_child(dica)
-	dica.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	dica.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	dica.offset_top = 60
 
 
 func pode() -> bool:
@@ -74,22 +56,10 @@ func _physics_process(_delta: float) -> void:
 	if main.terminou or not player.is_physics_processing():
 		soltar()
 		mirando = null
-		dica.text = ""
 		return
 	mirando = procurar()
-	var toque := DisplayServer.is_touchscreen_available()
 	if preso:
 		mover()
-		dica.text = "%s: soltar %s" % ["Toque" if toque else "E", nome_movel(preso)]
-	else:
-		dica.text = "%s: arrastar %s" % ["Toque" if toque else "E", nome_movel(mirando)] if mirando else ""
-
-
-func nome_movel(corpo: RigidBody3D) -> String:
-	if corpo == null:
-		return "objeto"
-	var nome: String = corpo.get_meta("nome", "objeto")
-	return NOMES.get(nome, nome.capitalize())
 
 
 func procurar() -> RigidBody3D:

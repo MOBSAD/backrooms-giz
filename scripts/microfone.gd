@@ -24,7 +24,6 @@ var medidor := ProgressBar.new()
 var camada := CanvasLayer.new()
 var painel := PanelContainer.new()
 var icone := Control.new()
-var rotulo := Label.new()
 var cor := Color.WHITE
 var piso: float = 1.0 # ruído de fundo deste microfone
 var ligado_ha: float = 0.0
@@ -63,7 +62,7 @@ func _ready() -> void:
 	aplicar()
 
 
-# Ícone, estado em texto e barra de volume
+# Barra em pé com o ícone embaixo; a cor mostra o estado
 func criar_indicativo() -> void:
 	var fundo := StyleBoxFlat.new()
 	fundo.bg_color = Color(0, 0, 0, 0.6)
@@ -74,25 +73,25 @@ func criar_indicativo() -> void:
 	camada.add_child(painel)
 
 	var coluna := VBoxContainer.new()
+	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	painel.add_child(coluna)
-	var linha := HBoxContainer.new()
-	linha.alignment = BoxContainer.ALIGNMENT_CENTER
-	coluna.add_child(linha)
-
-	icone.custom_minimum_size = Vector2(24, 30)
-	icone.draw.connect(desenhar_icone)
-	linha.add_child(icone)
-	rotulo.add_theme_font_size_override("font_size", 20)
-	linha.add_child(rotulo)
 
 	medidor.show_percentage = false
+	medidor.fill_mode = ProgressBar.FILL_BOTTOM_TO_TOP
 	medidor.max_value = 1.0
 	medidor.step = 0.0
-	medidor.custom_minimum_size = Vector2(220, 12)
+	medidor.custom_minimum_size = Vector2(12, 130)
+	medidor.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	medidor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# O risco no meio é o ponto em que ela passa a ouvir
 	medidor.draw.connect(func():
-		medidor.draw_rect(Rect2(medidor.size.x / 2.0 - 1, -2, 3, medidor.size.y + 4), Color.YELLOW))
+		medidor.draw_rect(Rect2(-2, medidor.size.y / 2.0 - 1, medidor.size.x + 4, 3), Color.YELLOW))
 	coluna.add_child(medidor)
+
+	icone.custom_minimum_size = Vector2(24, 30)
+	icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icone.draw.connect(desenhar_icone)
+	coluna.add_child(icone)
 
 
 func desenhar_icone() -> void:
@@ -104,31 +103,27 @@ func desenhar_icone() -> void:
 	icone.draw_line(Vector2(7, 28), Vector2(17, 28), cor, 2.0)
 
 
+# Laranja: sem permissão ou sem sinal. Azul: calibrando. Vermelho: te ouvindo
 func mostrar_estado() -> void:
-	var texto := "Microfone ligado"
 	var nova := Color.WHITE
-	if not entrada.playing:
-		texto = "Microfone sem permissão"
-		nova = Color.ORANGE
-	elif sem_sinal > 3.0:
-		texto = "Microfone sem sinal"
+	if not entrada.playing or sem_sinal > 3.0:
 		nova = Color.ORANGE
 	elif ligado_ha < TEMPO_CALIBRAR and Config.limiar_microfone < 0.0:
-		texto = "Calibrando... fique quieto"
 		nova = Color.SKY_BLUE
 	elif restante > 0.0:
-		texto = "Estão te ouvindo!"
 		nova = Color.RED
-	rotulo.text = texto
-	rotulo.modulate = nova
 	medidor.self_modulate = nova
 	medidor.value = clampf(0.5 + (nivel - limiar()) * 2.0, 0.0, 1.0)
 	if nova != cor:
 		cor = nova
 		icone.queue_redraw()
 
+	# Canto inferior esquerdo, fora do recorte da câmera
 	var tela := get_viewport().get_visible_rect().size
-	painel.position = Vector2((tela.x - painel.size.x) / 2.0, 100)
+	var margem := Config.margens()
+	painel.position = Vector2(
+		maxf(margem.position.x, 16.0),
+		tela.y - painel.size.y - maxf(margem.size.y, 16.0))
 
 
 # Liga ou desliga conforme a opção; no Android pede a permissão antes

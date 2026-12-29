@@ -37,7 +37,6 @@ var agache: float = 0.0 # 0 em pé, 1 agachado (suavizado)
 var batida: float = 0.0 # tempo restante do barulho de um esbarrão
 var espera_batida: float = 0.0
 var som_batida := AudioStreamPlayer.new()
-var aviso_agachado := Label.new()
 var gravidade: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var rotacao_vertical: float = 0.0
 var atraso: Vector2 = Vector2.ZERO
@@ -57,16 +56,6 @@ func _ready() -> void:
 	add_to_group("player")
 	collision_mask |= 2 # móveis do cenário
 	add_child(som_batida)
-	aviso_agachado.text = "AGACHADO"
-	aviso_agachado.hide()
-	var camada := CanvasLayer.new()
-	add_child(camada)
-	camada.add_child(aviso_agachado)
-	aviso_agachado.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	aviso_agachado.offset_left = 24
-	aviso_agachado.offset_right = 200
-	aviso_agachado.offset_top = -44
-	aviso_agachado.offset_bottom = -16
 	folego = folego_maximo
 	posicao_camera = camera.position
 	fov_base = camera.fov
@@ -198,7 +187,6 @@ func _physics_process(delta: float) -> void:
 
 func alternar_agachar() -> void:
 	agachado = not agachado
-	aviso_agachado.visible = agachado
 
 
 # Bater num móvel em pé faz barulho; agachado você passa em silêncio

@@ -76,11 +76,10 @@ func _process(delta: float) -> void:
 	)
 	aviso.text = ""
 	if alvo and livre:
-		var tecla := "Usar" if toque else "F / clique"
-		var verbo := "Segure" if alvo.tempo() > 0.0 else "Aperte"
-		aviso.text = "Interagir: %s\n%s %s" % [alvo.texto(inventario), verbo, tecla]
-		if alvo.tempo() < 0.0:
-			aviso.text = alvo.texto(inventario)
+		aviso.text = alvo.texto(inventario)
+		if alvo.tempo() > 0.0:
+			aviso.text += " (segure)"
+		elif alvo.tempo() < 0.0:
 			cancelar()
 		if not Input.is_action_pressed("interagir"):
 			bloquear_interacao = false

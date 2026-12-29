@@ -740,11 +740,6 @@ func fechar_fase() -> void:
 func criar_interface() -> void:
 	ajustar_margens()
 	get_viewport().size_changed.connect(ajustar_margens)
-	if fase == 1:
-		var como := "Toque no giz" if DisplayServer.is_touchscreen_available() else "Aperte 2"
-		mensagem.text = "%s para segurar o giz. Paredes riscadas não mudam." % como
-	else:
-		mensagem.text = "%s: encontre os fusíveis e a saída." % tema["nome"]
 	atualizar_contador()
 
 

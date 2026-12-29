@@ -164,11 +164,7 @@ func aparecer() -> void:
 	destino = sortear_celula()
 
 	var aviso := Memoria.o_que_aprendeu()
-	if aviso == "":
-		var toque := DisplayServer.is_touchscreen_available()
-		aviso = "Com o giz na mão, %s para distraí-la." % ("toque em Jogar" if toque else "aperte G")
-	var como := "Toque em Agachar" if DisplayServer.is_touchscreen_available() else "Aperte C"
-	main.mensagem.text = "Você não está sozinho. %s\n%s para agachar." % [aviso, como]
+	main.mensagem.text = "Você não está sozinho. %s" % aviso if aviso != "" else "Você não está sozinho."
 
 
 func celula_longe() -> Vector2i:
