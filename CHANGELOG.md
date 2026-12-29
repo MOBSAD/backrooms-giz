@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.20.0
 
 - Opções separadas em Gráficos, Áudio e Jogabilidade
 - Ajuste de volume nas opções

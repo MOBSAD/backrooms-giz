@@ -4,7 +4,7 @@ Backrooms Giz é um jogo 3D de exploração e suspense em primeira pessoa feito 
 Godot 4.8. Cada fase gera um labirinto diferente, procura os fusíveis espalhados
 pelo mapa e leva todos até o painel da saída.
 
-> Versão atual: **0.19.0**. Veja as mudanças anteriores no [CHANGELOG](CHANGELOG.md).
+> Versão atual: **0.20.0**. Veja as mudanças anteriores no [CHANGELOG](CHANGELOG.md).
 
 ## Objetivo
 
