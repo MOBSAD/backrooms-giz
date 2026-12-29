@@ -3,7 +3,7 @@ extends CanvasLayer
 
 const ARQUIVO := "user://config.cfg"
 const FPS_MAXIMO := 120
-const VERSAO_CONFIG := 2 # aumente quando um padrão antigo precisar ser trocado
+const VERSAO_CONFIG := 3 # aumente quando um padrão antigo precisar ser trocado
 
 var sensibilidade: float = 1.0 # multiplicador, vale para mouse e toque
 var limite_fps: int = 120 if OS.has_feature("mobile") else 60 # 0 = ilimitado
@@ -11,8 +11,9 @@ var mostrar_fps: bool = true
 var vsync: bool = false
 var escala_3d: float = 0.8 if OS.has_feature("mobile") else 1.0
 var modo_leve: bool = false # renderizador Compatibility, só no PC
-var usar_microfone: bool = false # a criatura ouve você
+var usar_microfone: bool = true # a criatura ouve você
 var sensibilidade_microfone: float = 0.5
+var limiar_microfone: float = -1.0 # negativo: ajuste automático
 var microfone: Node
 var contador: Label
 
@@ -32,13 +33,17 @@ func _ready() -> void:
 		modo_leve = config.get_value("video", "modo_leve", modo_leve)
 		usar_microfone = config.get_value("audio", "usar_microfone", usar_microfone)
 		sensibilidade_microfone = config.get_value("audio", "sensibilidade_microfone", sensibilidade_microfone)
+		limiar_microfone = config.get_value("audio", "limiar_microfone", limiar_microfone)
 	# Uma vez só: troca os padrões antigos no celular, depois respeita a sua escolha
-	var antiga: bool = carregou_config and config.get_value("video", "versao", 1) < VERSAO_CONFIG
-	if antiga and OS.has_feature("mobile"):
+	var versao: int = config.get_value("video", "versao", 1) if carregou_config else VERSAO_CONFIG
+	if versao < 3: # o microfone passou a vir ligado
+		usar_microfone = true
+	if versao < 2 and OS.has_feature("mobile"):
 		if limite_fps == 60:
 			limite_fps = 120
 		if escala_3d >= 1.0:
 			escala_3d = 0.8
+	if versao < VERSAO_CONFIG:
 		salvar()
 	# Adiado: a árvore ainda está sendo montada
 	if modo_leve and pode_modo_leve() and not em_modo_leve():
@@ -105,6 +110,7 @@ func salvar() -> void:
 	config.set_value("video", "modo_leve", modo_leve)
 	config.set_value("audio", "usar_microfone", usar_microfone)
 	config.set_value("audio", "sensibilidade_microfone", sensibilidade_microfone)
+	config.set_value("audio", "limiar_microfone", limiar_microfone)
 	config.save(ARQUIVO)
 
 
@@ -177,20 +183,12 @@ func criar_opcoes(pai: Node, ao_mudar_sensi: Callable = Callable()) -> void:
 		salvar())
 	pai.add_child(caixa_vsync)
 
-	var caixa_mic := CheckButton.new()
-	caixa_mic.text = "Microfone (ela ouve você)"
-	caixa_mic.button_pressed = usar_microfone
-	caixa_mic.toggled.connect(func(ligado: bool):
-		usar_microfone = ligado
-		microfone.aplicar()
-		salvar())
-	pai.add_child(caixa_mic)
-
-	var texto_mic := _texto(pai, "Sensibilidade do microfone: %d%%" % roundi(sensibilidade_microfone * 100.0))
-	_barra(pai, 0.0, 1.0, 0.05, sensibilidade_microfone, func(valor: float):
-		sensibilidade_microfone = valor
-		texto_mic.text = "Sensibilidade do microfone: %d%%" % roundi(valor * 100.0)
-		salvar())
+	var botao_mic := Button.new()
+	botao_mic.text = "Microfone e calibração"
+	botao_mic.custom_minimum_size = Vector2(320, 48)
+	botao_mic.pressed.connect(func():
+		add_child(preload("res://scripts/microfone_menu.gd").new()))
+	pai.add_child(botao_mic)
 
 
 func _nome_limite() -> String:

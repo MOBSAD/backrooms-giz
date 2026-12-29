@@ -73,11 +73,13 @@ Jogue um giz para atraí-la para longe. Quanto mais você usa o truque, menos el
 
 ### Microfone
 
-Ligue **Microfone (ela ouve você)** nas opções e fique em silêncio: falar faz a
+O microfone vem ligado e se ajusta sozinho ao ruído do ambiente. Em **Configurações
+→ Microfone e calibração** dá para desligar, calibrar com a sua voz e mudar a
+sensibilidade. Fique em silêncio: falar faz a
 criatura vir olhar, gritar faz ela caçar. A barra no alto mostra o volume e fica
 vermelha quando ela pode ouvir. Use fone de ouvido, para o som do jogo não entrar
 no microfone. O áudio não é gravado nem enviado. No Android, o jogo pede a
-permissão quando você liga a opção.
+permissão ao abrir.
 
 ## Controles
 
