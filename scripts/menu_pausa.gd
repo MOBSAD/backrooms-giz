@@ -9,7 +9,6 @@ var caixa_opcoes: Control
 var botao_encerrar: Button
 var confirmando: bool = false
 var botao_menu: Button
-var botao_tentar: Button
 var morrendo: bool = false # cena de morte: sem pausa
 var confirmando_menu: bool = false
 var caixa_fim: VBoxContainer
@@ -81,8 +80,6 @@ func criar_interface() -> void:
 	texto_fim = Label.new()
 	texto_fim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caixa_fim.add_child(texto_fim)
-	botao_tentar = criar_botao(caixa_fim, "Tentar esta fase", func(): get_parent().tentar_fase())
-	botao_tentar.hide()
 	criar_botao(caixa_fim, "Nova run", func(): get_parent().nova_run())
 	criar_botao(caixa_fim, "Menu principal", ir_ao_menu)
 	criar_botao(caixa_fim, "Sair", get_tree().quit)
@@ -96,17 +93,6 @@ func encerrar_run() -> void:
 		return
 	var main := get_parent()
 	texto_fim.text = main.Estatisticas.resumo(main.fase, main.recorde_atual())
-	caixa_opcoes.hide()
-	caixa_fim.show()
-
-
-# Tela de fim quando a criatura pega o jogador
-func fim_de_run(motivo: String) -> void:
-	if not get_tree().paused:
-		alternar()
-	botao_tentar.show()
-	var main := get_parent()
-	texto_fim.text = motivo + "\n\n" + main.Estatisticas.resumo(main.fase, main.recorde_atual())
 	caixa_opcoes.hide()
 	caixa_fim.show()
 

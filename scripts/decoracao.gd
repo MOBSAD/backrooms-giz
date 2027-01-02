@@ -2,6 +2,14 @@ extends RefCounted
 
 # Pontos de referência sem colisão. Malhas e materiais são compartilhados.
 
+const Cenario := preload("res://scripts/cenario.gd")
+const Superficies := preload("res://scripts/superficies.gd")
+# O que fica largado no chão de cada ambiente, na ordem de TEMAS no main.gd
+const MIUDOS := [
+	["folhas"], ["entulho"], ["folhas", "entulho"], ["boia"], ["folhas"], ["entulho"], ["folhas"],
+	[], ["folhas"], ["cone"], ["folhas", "entulho"], ["entulho", "cone"], ["folhas"],
+]
+
 static func material(cor: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = cor
@@ -27,16 +35,8 @@ static func espalhar(main: Node3D) -> void:
 		plano.size = Vector2.ONE * main.tamanho_celula * 0.6
 		plano.material = material(cor)
 		carpetes.append(plano)
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.02
-	cone.bottom_radius = 0.18
-	cone.height = 0.5
-	cone.radial_segments = 8
-	cone.material = material(Color(0.9, 0.4, 0.05))
-
-	var caixa := BoxMesh.new()
-	caixa.size = Vector3(0.5, 0.35, 0.4)
-	caixa.material = material(Color(0.45, 0.32, 0.18))
+	var tipos: Array = Superficies.TEMAS[main.tema["nome"]]
+	var miudos: Array = MIUDOS[main.ultimo_tema % MIUDOS.size()]
 
 	var celulas: Array = main.celulas_livres()
 	var total := mini(celulas.size() / 6, 18)
@@ -48,11 +48,13 @@ static func espalhar(main: Node3D) -> void:
 		var giro := randf() * TAU
 		match i % 4:
 			0, 1:
-				peca(main, carpetes[i % 2], base + Vector3(0, 0.005, 0), giro)
+				if tipos[1] == "carpete": # remendo no carpete
+					peca(main, carpetes[i % 2], base + Vector3(0, 0.005, 0), giro)
 			2:
-				var malha: Mesh = cone if randf() < 0.5 else caixa
-				var altura: float = 0.25 if malha == cone else 0.175
-				peca(main, malha, base + lado + Vector3(0, altura, 0), giro)
+				if not miudos.is_empty():
+					var objeto := Cenario._objeto(main, base + lado)
+					objeto.rotation.y = giro
+					Cenario._visual(objeto, miudos.pick_random(), main.altura_parede)
 			3: # placa de saída caída (não é a saída de verdade)
 				var placa := Label3D.new()
 				placa.text = ["SA DA", "S IDA", "SAID"].pick_random()

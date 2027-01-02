@@ -52,7 +52,7 @@ func barulho() -> float:
 	if riscando:
 		alcance = maxf(alcance, OUVE_GIZ * (0.5 if player.agachado else 1.0))
 		if not riscava:
-			Memoria.riscos += 1
+			Memoria.anotar_risco()
 	riscava = riscando
 
 	if player.batida > 0.0:
@@ -109,7 +109,7 @@ func ve_jogador(cacando: bool, emboscada: bool) -> bool:
 
 	if player.agachado:
 		# Cada fuga agachado ensina a procurar melhor
-		alcance *= minf(0.9, 0.6 + Memoria.fugas["agachado"] * 0.1)
+		alcance *= Memoria.visao_agachado()
 
 	if plano(olho).distance_to(plano(alvo)) > alcance:
 		return false

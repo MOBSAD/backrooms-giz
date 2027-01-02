@@ -36,6 +36,7 @@ const AR_NO_ARMARIO := 20.0 # segundos até o fôlego começar a cair
 const FALTA_DE_AR := 6.0 # fôlego perdido por segundo depois disso
 const GIRO_NO_ARMARIO := Vector2(0.6, 0.35)
 var esconderijo: Node3D
+var valvula: Node3D # segurando: A e D giram em vez de andar
 var tempo_escondido: float = 0.0
 var agachado: bool = false
 var arrastando: bool = false
@@ -99,6 +100,10 @@ func animar_corpo(delta: float) -> void:
 		or (mao == inventario.FUSIVEL and inventario.fusiveis > 0)
 	corpo.item.mesh = MALHAS[mao] if tem else null
 	var forca := clampf(Vector2(velocity.x, velocity.z).length() / velocidade, 0.0, 1.0)
+	corpo.agachar = agache
+	corpo.olhar = rotacao_vertical
+	var local := global_basis.inverse() * velocity
+	corpo.apontar(Vector2(local.x, -local.z) if forca > 0.1 else Vector2.ZERO, delta)
 	corpo.animar(fase_passo, forca, tem, delta)
 
 
@@ -196,6 +201,8 @@ func _physics_process(delta: float) -> void:
 	var input_dir := Input.get_vector(
 		"mover_esquerda", "mover_direita", "mover_cima", "mover_baixo"
 	)
+	if valvula:
+		input_dir = Vector2.ZERO
 	correndo = (
 		Input.is_action_pressed("correr")
 		and input_dir != Vector2.ZERO
@@ -279,7 +286,6 @@ func atualizar_camera(delta: float, rapidez: float, input_dir: Vector2) -> void:
 	agache = lerpf(agache, 1.0 if agachado else 0.0, suave)
 	var alvo := posicao_camera
 	alvo.y -= 0.45 * agache
-	corpo.position.y = -1.0 - 0.4 * agache
 
 	if is_on_floor() and rapidez > 0.5:
 		fase_passo += rapidez * frequencia_passo * delta

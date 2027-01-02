@@ -3,7 +3,12 @@ extends Node3D
 const ALCANCE_MIRA := 12.0
 const DISTANCIA_PERTO := 2.5
 
+const Cenario := preload("res://scripts/cenario.gd")
+const BEGE := Color(0.66, 0.63, 0.54, 0.55)
+
 static var bip: AudioStreamWAV
+static var malha_base: ArrayMesh
+static var malha_cabeca: ArrayMesh
 
 var cabeca := Node3D.new()
 var led_material := StandardMaterial3D.new()
@@ -21,16 +26,21 @@ func limpar() -> void:
 
 
 func _ready() -> void:
-	var escuro := StandardMaterial3D.new()
-	escuro.albedo_color = Color(0.12, 0.12, 0.13)
 	led_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	led_material.albedo_color = Color(1, 0.05, 0.05)
-
-	caixa(self, Vector3(0.08, 0.08, 0.2), Vector3(0, 0, 0.1), escuro) # suporte
+	if malha_base == null:
+		criar_malhas()
+	visual(self, malha_base)
 	add_child(cabeca)
-	cabeca.position.z = 0.24
-	caixa(cabeca, Vector3(0.18, 0.16, 0.28), Vector3.ZERO, escuro) # corpo
-	caixa(cabeca, Vector3(0.05, 0.05, 0.02), Vector3(0, 0, 0.15), led_material) # LED
+	cabeca.position = Vector3(0, -0.02, 0.27)
+	visual(cabeca, malha_cabeca)
+	var ponto := SphereMesh.new()
+	ponto.radius = 0.012
+	ponto.height = 0.024
+	ponto.radial_segments = 8
+	ponto.rings = 4
+	ponto.material = led_material
+	visual(cabeca, ponto).position = Vector3(0.05, 0.035, 0.172)
 
 	if bip == null:
 		bip = criar_bip()
@@ -38,14 +48,40 @@ func _ready() -> void:
 	add_child(som)
 
 
-func caixa(pai: Node3D, tamanho: Vector3, posicao: Vector3, material: Material) -> void:
-	var malha := BoxMesh.new()
-	malha.size = tamanho
-	malha.material = material
-	var visual := MeshInstance3D.new()
-	visual.mesh = malha
-	visual.position = posicao
-	pai.add_child(visual)
+func visual(pai: Node3D, malha: Mesh) -> MeshInstance3D:
+	var novo := MeshInstance3D.new()
+	novo.mesh = malha
+	pai.add_child(novo)
+	return novo
+
+
+# Câmera de segurança antiga: placa na parede, braço, corpo com viseira e lente
+static func criar_malhas() -> void:
+	var o := Node3D.new()
+	Cenario._cx(o, Vector3(0.17, 0.2, 0.035), Vector3(0, 0.03, 0.017), BEGE.darkened(0.15))
+	for x in [-0.06, 0.06]:
+		for y in [-0.045, 0.105]:
+			Cenario._cil(o, 0.009, 0.012, Vector3(x, y, 0.037), Cenario.ESCURO).rotation.x = PI / 2.0
+	Cenario._cil(o, 0.024, 0.2, Vector3(0, 0.075, 0.12), BEGE).rotation.x = PI / 2.0
+	Cenario._cil(o, 0.034, 0.06, Vector3(0, 0.075, 0.25), Cenario.METAL)
+	Cenario._cil(o, 0.02, 0.06, Vector3(0, 0.055, 0.27), Cenario.METAL)
+	Cenario._cil(o, 0.008, 0.24, Vector3(0.045, 0.0, 0.1), Cenario.ESCURO).rotation.x = 1.25 # fio
+	malha_base = Cenario._fundir(o)
+	o.free()
+
+	o = Node3D.new()
+	Cenario._cx(o, Vector3(0.15, 0.13, 0.3), Vector3.ZERO, BEGE)
+	Cenario._cx(o, Vector3(0.18, 0.016, 0.38), Vector3(0, 0.078, 0.03), BEGE.lightened(0.15)) # viseira
+	for x in [-0.085, 0.085]:
+		Cenario._cx(o, Vector3(0.01, 0.045, 0.36), Vector3(x, 0.06, 0.03), BEGE.lightened(0.1))
+	Cenario._cx(o, Vector3(0.13, 0.11, 0.02), Vector3(0, -0.002, 0.152), Cenario.ESCURO)
+	Cenario._cil(o, 0.044, 0.05, Vector3(-0.012, -0.008, 0.175), Cenario.ESCURO).rotation.x = PI / 2.0
+	Cenario._cil(o, 0.034, 0.008, Vector3(-0.012, -0.008, 0.2), Color(0.1, 0.07, 0.2, 0.2)).rotation.x = PI / 2.0
+	Cenario._cil(o, 0.013, 0.01, Vector3(-0.022, 0.002, 0.202), Color(0.5, 0.6, 0.75, 0.3)).rotation.x = PI / 2.0
+	Cenario._cx(o, Vector3(0.006, 0.05, 0.14), Vector3(0.078, -0.01, -0.03), Color(0.75, 0.72, 0.62)) # etiqueta
+	Cenario._cil(o, 0.025, 0.05, Vector3(0, -0.01, -0.165), Cenario.ESCURO).rotation.x = PI / 2.0
+	malha_cabeca = Cenario._fundir(o)
+	o.free()
 
 
 # Dois tons descendentes, gerados em código

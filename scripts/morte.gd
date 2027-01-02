@@ -1,5 +1,5 @@
 extends Node
-# A câmera vira para a criatura, ela dá o bote e só então vem a tela de fim
+# A câmera vira para a criatura, ela dá o bote, a tela fica preta e a mesma fase recomeça
 
 var criatura: Node3D
 var camera: Camera3D
@@ -66,9 +66,9 @@ func comecar(quem: Node3D) -> void:
 	tween.tween_property(tinta, "color", Color(0, 0, 0, 1), 0.3)
 	tween.tween_callback(func():
 		tremor = 0.0
-		camada.hide()
-		menu.morrendo = false
-		menu.fim_de_run("Algo encontrou você."))
+		encarando = false)
+	tween.tween_interval(1.8)
+	tween.tween_callback(main.tentar_fase)
 
 
 func _rosto() -> Vector3:

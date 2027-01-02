@@ -52,14 +52,19 @@ func _ready() -> void:
 func preparar() -> void:
 	var sons := preload("res://scripts/criatura_sons.gd")
 	var tensao := preload("res://scripts/sons_tensao.gd")
+	var passos := preload("res://scripts/sons_passos.gd")
+	tree_exiting.connect(passos.largar_fila)
 	var tarefas: Array[Callable] = [
 		sons.grito, sons.estalos, sons.lamento, sons.risada, sons.batida,
 		tensao.batimento, tensao.susto, func():
 			var corpo := preload("res://scripts/criatura_corpo.gd").new()
 			add_child(corpo)
 			corpo.queue_free(),
+		passos.adiantar_todos, # em segundo plano
 	]
 	for tarefa in tarefas:
+		if not is_inside_tree(): # já saiu do menu
+			return
 		await get_tree().process_frame
 		tarefa.call()
 
@@ -67,6 +72,7 @@ func preparar() -> void:
 # O personagem à esquerda dos botões
 func criar_vitrine() -> void:
 	var quadro := SubViewportContainer.new()
+	quadro.name = "Vitrine"
 	quadro.stretch = true
 	quadro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(quadro)
@@ -81,21 +87,24 @@ func criar_vitrine() -> void:
 
 	boneco = Personagem.new()
 	tela.add_child(boneco)
+	boneco.item.mesh = preload("res://modelos/giz.res")
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 0.95, -3.0)
+	camera.position = Vector3(0, 0.82, -2.9)
 	camera.rotation.y = PI
 	camera.fov = 36.0
 	tela.add_child(camera)
-	for dados in [[Vector3(-30, 150, 0), 1.3], [Vector3(-10, -60, 0), 0.6]]:
+	for dados in [[Vector3(-35, 150, 0), 1.3, Color(1.0, 0.92, 0.74)], [Vector3(-10, -60, 0), 0.7, Color(0.7, 0.8, 1.0)]]:
 		var luz := DirectionalLight3D.new()
 		luz.rotation_degrees = dados[0]
 		luz.light_energy = dados[1]
+		luz.light_color = dados[2]
 		tela.add_child(luz)
 
 
-# Balança de um lado para o outro, mostrando a mochila e os óculos
-func _process(_delta: float) -> void:
+# Balança de um lado para o outro, mostrando a mochila e a filmadora
+func _process(delta: float) -> void:
 	boneco.rotation.y = sin(Time.get_ticks_msec() / 1400.0) * 0.7
+	boneco.animar(0.0, 0.0, true, delta)
 
 
 func _caixa(pai: Node, titulo: String) -> VBoxContainer:
@@ -122,6 +131,7 @@ func _botao(pai: Node, texto: String, acao: Callable) -> Button:
 
 func mostrar_opcoes(mostrar: bool) -> void:
 	botoes.visible = not mostrar
+	get_node("Vitrine").visible = not mostrar # as opções ocupam o espaço
 	opcoes.visible = mostrar
 
 

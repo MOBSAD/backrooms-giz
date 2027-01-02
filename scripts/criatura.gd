@@ -18,6 +18,8 @@ const TEMPO_PARA_VER := 0.35
 const TEMPO_ESCUTA := 3.0 # parada na frente do armário, sem saber se você está lá
 const CHANCE_ABRIR := 0.5
 const OUVE_ARREMESSO := 26.0
+const PALPITES := 48 # lugares imaginados onde você pode estar
+const BUSCAS := 6 # células conferidas antes de desistir
 
 var espera_inicial: float = 8.0
 var ativa: bool = false
@@ -41,7 +43,11 @@ var certeza: float = 0.0
 var vendo: bool = false
 var surda: float = 0.0 # distraída: ignora barulhos fracos
 var suspeita: Dictionary = {} # célula -> quanto você anda por ali
-var buscar: Array[Vector2i] = []
+var buscas: int = 0
+# Cada palpite é um "você" imaginado: posições e para onde cada um seguia
+var palpites: Array[Vector2i] = []
+var palpites_rumo: Array[Vector2i] = []
+var relogio_palpites: float = 0.0
 var marcas_lidas: Dictionary = {}
 var relogio_sentidos: float = 0.0
 
@@ -54,6 +60,16 @@ var relogio_espreita: float = 30.0
 var tempo_espreita: float = 0.0
 var fugindo: bool = false # flagrada espreitando
 var relogio_isca: float = 4.0
+var emboscadas: Array[Vector2i] = [] # onde já esperou, para variar
+
+var impacto_antes := Vector3.INF # onde caiu o último giz que a enganou
+var armarios_usados: Dictionary = {} # armário -> fugas suas nele, nesta fase
+var ultimas_celulas: Array[Vector2i] = [] # para notar que está dando voltas
+var visitadas: Dictionary = {} # célula -> quando passou
+var relogio_voltas: float = 0.0
+var vida: float = 0.0
+var relogio_corte: float = 0.0
+var corte := Vector2i(-1, -1)
 
 var armario: Node3D # o que ela foi conferir
 var armario_certo: bool = false # viu você entrar ou ouviu um grito
@@ -69,10 +85,12 @@ var direcao_jogador := Vector2i.ZERO
 
 func _ready() -> void:
 	visible = false
+	Memoria.carregar()
 	if main.fase < FASE_MINIMA:
-		Memoria.zerar() # a fase 1 é sempre o começo de uma run
+		Memoria.zerar_run() # a fase 1 é sempre o começo de uma run
 		set_physics_process(false)
 		return
+	Memoria.envelhecer()
 	add_to_group("criatura")
 	corpo = Corpo.new()
 	add_child(corpo)
@@ -80,6 +98,17 @@ func _ready() -> void:
 	main.get_node("Mudança").labirinto_mudou.connect(func(_abertas): rota.clear())
 	criar_sons()
 	add_child(preload("res://scripts/batimento.gd").new())
+
+
+# Fim de fase, nova run, menu e fechar o jogo passam todos por aqui
+func _exit_tree() -> void:
+	Memoria.salvar()
+
+
+func _notification(what: int) -> void:
+	# No Android o app em segundo plano pode ser encerrado sem aviso
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		Memoria.salvar()
 
 
 func criar_sons() -> void:
@@ -126,6 +155,7 @@ func _physics_process(delta: float) -> void:
 		relogio_sentidos = 0.2
 		sentir(0.2)
 	manter_sons()
+	pensar(delta)
 
 	var alvo := sentidos.plano(player.global_position)
 	var distancia := global_position.distance_to(alvo)
@@ -173,9 +203,6 @@ func aparecer() -> void:
 	global_position = main.posicao_centro(celula_longe())
 	sentidos = Sentidos.new(self, main)
 	destino = sortear_celula()
-
-	var aviso := Memoria.o_que_aprendeu()
-	main.mensagem.text = "Você não está sozinho. %s" % aviso if aviso != "" else "Você não está sozinho."
 
 
 func celula_longe() -> Vector2i:
@@ -249,13 +276,33 @@ func ouvir_impacto(onde: Vector3) -> void:
 		return
 	if sentidos.distancia_sonora(onde, OUVE_ARREMESSO) > OUVE_ARREMESSO:
 		return
-	if randf() > Memoria.chance_de_cair():
+	# Repetir no mesmo lugar convence menos
+	var repetido: bool = impacto_antes.distance_to(onde) < main.tamanho_celula * 1.5
+	if randf() > Memoria.chance_de_cair() * (0.6 if repetido else 1.0):
+		if estado == Estado.RONDA or estado == Estado.PROCURANDO:
+			falar("risada") # você fica sabendo que não colou
 		return
 
-	Memoria.distracoes += 1
+	impacto_antes = onde
+	Memoria.anotar_distracao()
+	ir_ao_barulho(onde)
+
+
+# Alarme de carro: alto demais para desconfiar, ela sempre vai ver
+func ouvir_alarme(onde: Vector3) -> void:
+	if not ativa or (estado == Estado.CACANDO and vendo) or (estado == Estado.CONFERINDO and armario_certo):
+		return
+	if estado == Estado.DESCONFIADA and destino == celula_de(onde):
+		return # já está indo
+	if global_position.distance_to(onde) < main.tamanho_celula:
+		return # já chegou
+	ir_ao_barulho(onde)
+
+
+func ir_ao_barulho(onde: Vector3) -> void:
 	mudar_estado(Estado.DESCONFIADA)
 	indo_emboscar = false
-	buscar.clear()
+	buscas = 0
 	rota.clear()
 	destino = celula_de(onde)
 	pista = onde
@@ -293,7 +340,7 @@ func conferir(qual: Node3D, certo: bool) -> void:
 	tempo_armario = 0.0
 	indo_emboscar = false
 	fugindo = false
-	buscar.clear()
+	buscas = 0
 	rota.clear()
 	pista = qual.frente()
 	sem_pista = 0.0
@@ -321,7 +368,7 @@ func conferindo(delta: float) -> void:
 		return
 	tempo_armario = 0.0
 	descanso_armario = 12.0
-	if armario_certo or randf() < CHANCE_ABRIR:
+	if armario_certo or randf() < CHANCE_ABRIR + minf(0.3, armarios_usados.get(armario, 0) * 0.15):
 		abrir_armario()
 	else:
 		ir_embora()
@@ -345,17 +392,23 @@ func ir_embora() -> void:
 	destino = sortear_celula()
 
 
-# Um armário perto de onde você sumiu, se ela já desconfia deles
+# Um armário perto de onde você sumiu, se ela já desconfia deles.
+# O que você já usou nesta fase chama mais atenção
 func armario_suspeito() -> Node3D:
-	if descanso_armario > 0.0 or randf() > Memoria.chance_armario():
+	if descanso_armario > 0.0:
 		return null
 	var escolhido: Node3D = null
 	var menor: float = main.tamanho_celula * 2.5
 	for opcao in get_tree().get_nodes_in_group("esconderijo"):
 		var distancia: float = sentidos.plano(opcao.global_position).distance_to(sentidos.plano(pista))
+		if distancia >= main.tamanho_celula * 2.5:
+			continue
+		distancia -= armarios_usados.get(opcao, 0) * main.tamanho_celula
 		if distancia < menor:
 			menor = distancia
 			escolhido = opcao
+	if escolhido and randf() > minf(0.85, Memoria.chance_armario() + armarios_usados.get(escolhido, 0) * 0.2):
+		return null
 	return escolhido
 
 
@@ -378,7 +431,7 @@ func cacar(onde: Vector3) -> void:
 		var celula := celula_de(onde)
 		suspeita[celula] = suspeita.get(celula, 0.0) + 1.0
 	indo_emboscar = false
-	buscar.clear()
+	buscas = 0
 	atualizar_pista(onde)
 
 
@@ -389,7 +442,7 @@ func desconfiar(onde: Vector3) -> void:
 		parada = 0.5
 		mudar_estado(Estado.DESCONFIADA)
 	indo_emboscar = false
-	buscar.clear()
+	buscas = 0
 	pista = onde
 	sem_pista = 0.0
 	destino = celula_de(onde)
@@ -444,11 +497,13 @@ func chegar() -> void:
 		Estado.CONFERINDO:
 			rota = [armario.frente()]
 		Estado.PROCURANDO:
-			if buscar.is_empty():
+			buscas -= 1
+			var palpite := melhor_palpite()
+			if buscas <= 0 or palpite == celula_de(global_position):
 				voltar_a_rondar()
 			else:
 				parada = 0.9 # para e escuta
-				destino = buscar.pop_front()
+				destino = palpite
 		Estado.RONDA:
 			if indo_emboscar:
 				indo_emboscar = false
@@ -478,10 +533,10 @@ func comecar_busca() -> void:
 		conferir(suspeito, false)
 		return
 	mudar_estado(Estado.PROCURANDO)
-	buscar = vizinhanca(destino, 3, 6 + int(Memoria.raiva(main.fase) * 5.0))
+	buscas = BUSCAS + int(Memoria.raiva(main.fase) * 5.0 + Memoria.familiaridade() * 2.0)
 	parada = 1.0
-	if not buscar.is_empty():
-		destino = buscar.pop_front()
+	imaginar()
+	destino = melhor_palpite()
 
 
 func voltar_a_rondar() -> void:
@@ -498,20 +553,34 @@ func voltar_a_rondar() -> void:
 	destino = escolher_ronda()
 
 
-# Adivinha o seu próximo objetivo e espera no caminho até ele
+# Adivinha o seu próximo objetivo e espera no caminho até ele, sem repetir o
+# lugar e só onde dá para chegar a tempo
 func planejar_emboscada() -> void:
 	var item := proximo_objetivo()
 	if item == null:
 		return
 	var caminho := caminho_entre(celula_de(player.global_position), celula_de(item.global_position))
 	var aqui := sentidos.plano(player.global_position)
+	var minha := distancias(celula_de(global_position))
+	var opcoes: Array[int] = []
 	for i in range(1, caminho.size()):
 		# Nunca bem do seu lado
-		if main.posicao_centro(caminho[i]).distance_to(aqui) > main.tamanho_celula * 2.0:
-			destino = caminho[i]
-			foco_emboscada = main.posicao_centro(caminho[i - 1])
-			indo_emboscar = true
-			return
+		if main.posicao_centro(caminho[i]).distance_to(aqui) <= main.tamanho_celula * 2.0:
+			continue
+		if emboscadas.has(caminho[i]) or minha.get(caminho[i], 999) > i * 1.5:
+			continue
+		opcoes.append(i)
+		if opcoes.size() == 4:
+			break
+	if opcoes.is_empty():
+		return
+	var i: int = opcoes.pick_random()
+	destino = caminho[i]
+	foco_emboscada = main.posicao_centro(caminho[i - 1])
+	indo_emboscar = true
+	emboscadas.append(destino)
+	if emboscadas.size() > 3:
+		emboscadas.pop_front()
 
 
 # O fusível mais perto de você; com todos na mão, o painel
@@ -627,11 +696,12 @@ func anotar_fuga() -> void:
 	var como := "longe"
 	if player.esconderijo:
 		como = "armario"
+		armarios_usados[player.esconderijo] = armarios_usados.get(player.esconderijo, 0) + 1
 	elif player.agachado:
 		como = "agachado"
 	elif player.correndo or player.exausto:
 		como = "correndo"
-	Memoria.fugas[como] += 1
+	Memoria.anotar_fuga(como)
 
 
 func velocidade() -> float:
@@ -654,9 +724,13 @@ func prever() -> Vector2i:
 	if absf(rumo.x) > absf(rumo.z):
 		direcao = Vector2i(1 if rumo.x > 0.0 else -1, 0)
 
+	if relogio_corte > 0.0 and corte.x >= 0:
+		return corte
+
 	# Segue o seu costume: a curva favorita primeiro, depois reto
+	var caminho: Array[Vector2i] = []
 	var favorita := Memoria.virada_favorita()
-	for i in 2 + int(Memoria.raiva(main.fase) * 2.0) + (1 if Memoria.corredor() else 0):
+	for i in 2 + int(Memoria.raiva(main.fase) * 2.0 + Memoria.familiaridade() * 2.0) + (1 if Memoria.corredor() else 0):
 		var achou := false
 		for virada in [favorita, 0, 1, -1]:
 			var proxima := direcao
@@ -665,11 +739,171 @@ func prever() -> Vector2i:
 			if main.passagens[celula].has(proxima):
 				direcao = proxima
 				celula += proxima
+				caminho.append(celula)
 				achou = true
 				break
 		if not achou:
 			break
-	return celula
+	relogio_corte = 0.6
+	corte = ponto_de_corte(caminho, celula)
+	return corte
+
+
+# O primeiro ponto do seu caminho em que ela chega antes de você
+func ponto_de_corte(caminho: Array[Vector2i], padrao: Vector2i) -> Vector2i:
+	var minha := distancias(celula_de(global_position))
+	var ritmo := velocidade() / maxf(2.0, Vector2(rumo.x, rumo.z).length())
+	for i in caminho.size():
+		if minha.get(caminho[i], 999) <= (i + 1) * ritmo:
+			return caminho[i]
+	return padrao
+
+
+# Quantas células até cada lugar, pelas passagens
+func distancias(origem: Vector2i) -> Dictionary:
+	var passos := {origem: 0}
+	var fila: Array[Vector2i] = [origem]
+	var i := 0
+	while i < fila.size():
+		var atual := fila[i]
+		i += 1
+		for direcao in main.passagens[atual]:
+			if not passos.has(atual + direcao):
+				passos[atual + direcao] = passos[atual] + 1
+				fila.append(atual + direcao)
+	return passos
+
+
+# ---------- onde você pode ter ido ----------
+
+# Espalha os palpites a partir da última pista, só com o que ela percebeu
+func imaginar() -> void:
+	palpites.clear()
+	palpites_rumo.clear()
+	var direcao := Vector2i.ZERO
+	if Vector2(rumo.x, rumo.z).length() > 1.0:
+		direcao = Vector2i(0, 1 if rumo.z > 0.0 else -1)
+		if absf(rumo.x) > absf(rumo.z):
+			direcao = Vector2i(1 if rumo.x > 0.0 else -1, 0)
+	var origem := celula_de(pista)
+	for i in PALPITES:
+		palpites.append(origem)
+		palpites_rumo.append(direcao)
+	for i in clampi(roundi(sem_pista * 4.0 / main.tamanho_celula), 1, 5):
+		mover_palpites(0.85)
+	relogio_palpites = 0.5
+
+
+# Cada palpite anda uma célula, virando como você costuma virar
+func mover_palpites(chance: float) -> void:
+	var pesos := [
+		1.0 + Memoria.viradas[-1] * 0.1, 2.0 + Memoria.viradas[0] * 0.1, 1.0 + Memoria.viradas[1] * 0.1
+	]
+	for i in palpites.size():
+		if randf() > chance:
+			continue
+		var abertas: Dictionary = main.passagens[palpites[i]]
+		var direcao := palpites_rumo[i]
+		var escolhida := Vector2i.ZERO
+		if direcao == Vector2i.ZERO:
+			escolhida = abertas.keys().pick_random()
+		else:
+			var total := 0.0
+			for lado in 3: # sorteio com peso, numa passada só
+				var opcao := direcao if lado == 1 else Vector2i(-direcao.y, direcao.x) * (lado - 1)
+				if abertas.has(opcao):
+					total += pesos[lado]
+					if randf() * total < pesos[lado]:
+						escolhida = opcao
+			if total == 0.0:
+				escolhida = -direcao # beco: volta
+		if abertas.has(escolhida):
+			palpites[i] += escolhida
+			palpites_rumo[i] = escolhida
+
+
+# Lugares à vista dela e vazios saem da lista
+func descartar_vistos() -> void:
+	var vistas := {celula_de(global_position): true}
+	var restam: Array[Vector2i] = []
+	var rumos: Array[Vector2i] = []
+	for i in palpites.size():
+		var celula := palpites[i]
+		if not vistas.has(celula):
+			var centro: Vector3 = main.posicao_centro(celula)
+			var ate := centro - global_position
+			vistas[celula] = (
+				ate.length() < Sentidos.VISAO
+				and sentidos.plano(global_basis.z).angle_to(ate) < deg_to_rad(65.0)
+				and sentidos.linha_livre(centro)
+			)
+		if not vistas[celula]:
+			restam.append(celula)
+			rumos.append(palpites_rumo[i])
+	palpites = restam
+	palpites_rumo = rumos
+
+
+# A célula com mais palpites, com desconto para as distantes
+func melhor_palpite() -> Vector2i:
+	var aqui := celula_de(global_position)
+	var quantos := {}
+	for celula in palpites:
+		quantos[celula] = quantos.get(celula, 0) + 1
+	quantos.erase(aqui)
+	if quantos.is_empty():
+		return aqui
+	var longe := distancias(aqui)
+	var melhor := aqui
+	var nota := 0.0
+	for celula in quantos:
+		var valor: float = quantos[celula] / (2.0 + longe.get(celula, 99))
+		if valor > nota:
+			nota = valor
+			melhor = celula
+	return melhor
+
+
+# Contas mais pesadas, poucas vezes por segundo
+func pensar(delta: float) -> void:
+	relogio_corte -= delta
+	if estado == Estado.PROCURANDO:
+		relogio_palpites -= delta
+		if relogio_palpites <= 0.0:
+			relogio_palpites = 0.5
+			# Você já não está correndo tanto: uns 3 metros por segundo
+			mover_palpites(minf(1.0, 1.5 / main.tamanho_celula))
+			descartar_vistos()
+
+	relogio_voltas -= delta
+	if relogio_voltas > 0.0:
+		return
+	relogio_voltas = 0.5
+	vida += 0.5
+	var celula := celula_de(global_position)
+	visitadas[celula] = vida
+	if vendo or estado in [Estado.EMBOSCADA, Estado.ESPREITA, Estado.CONFERINDO]:
+		ultimas_celulas.clear()
+		return
+	ultimas_celulas.append(celula)
+	if ultimas_celulas.size() < 16:
+		return
+	ultimas_celulas.pop_front()
+	if ultimas_celulas.all(func(c): return c == ultimas_celulas[0] or c == celula):
+		sair_da_volta()
+
+
+# Oito segundos entre as mesmas duas células: muda de ideia
+func sair_da_volta() -> void:
+	ultimas_celulas.clear()
+	rota.clear()
+	indo_emboscar = false
+	if estado == Estado.RONDA:
+		destino = escolher_ronda()
+	elif estado == Estado.PROCURANDO:
+		voltar_a_rondar()
+	else:
+		comecar_busca()
 
 
 # Células em volta, começando pelo lado para onde você ia
@@ -715,7 +949,13 @@ func escolher_ronda() -> Vector2i:
 		func(p): return not p.is_in_group("esconderijo"))
 	if not pontos.is_empty() and randf() < 0.6:
 		return celula_de(pontos.pick_random().global_position)
-	return sortear_celula()
+	# Prefere onde não esteve há pouco
+	var escolhida := sortear_celula()
+	for i in 4:
+		if vida - visitadas.get(escolhida, -99.0) > 30.0:
+			break
+		escolhida = sortear_celula()
+	return escolhida
 
 
 # ---------- movimento ----------
@@ -739,7 +979,8 @@ func andar(ponto: Vector3, delta: float) -> void:
 	andado += global_position.distance_to(antes)
 	if andado > 1.3:
 		andado = 0.0
-		passo.play()
+		preload("res://scripts/sons_passos.gd").tocar(passo, main.tema, "criatura", 4.0)
+		get_tree().call_group("vazio", "pisar", global_position, true)
 
 
 func olhar_para(ponto: Vector3) -> void:
@@ -798,9 +1039,10 @@ func sortear_celula() -> Vector2i:
 
 func pegar() -> void:
 	main.terminou = true
+	Memoria.salvar()
 	passo.stop()
 	respiro.stop()
-	voz.process_mode = Node.PROCESS_MODE_ALWAYS # o grito continua na tela de fim
+	voz.process_mode = Node.PROCESS_MODE_ALWAYS # o grito continua no escuro
 	falar("grito")
 	corpo.abrir_boca()
 	var morte := preload("res://scripts/morte.gd").new()

@@ -43,11 +43,19 @@ A partir da fase 2, uma criatura passa a caçar o jogador.
 - **Visão:** ela vê apenas poucos metros à frente e ainda menos no apagão.
 - **Emboscadas:** pode esperar imóvel e em silêncio perto de objetivos.
 - **Aprendizado:** lembra curvas, fugas e truques usados pelo jogador.
+  Essa memória continua nas próximas runs e pode ser apagada em **Jogabilidade**.
 - **Perseguição:** pode fingir desistir, imitar o som do giz e atacar quem dá as costas.
 - **Avisos:** estala ao desconfiar, grita ao encontrar o jogador e lamenta ao desistir.
 
 Agachar reduz o som dos passos e dificulta a sua detecção. Mover ou esbarrar em
 móveis faz barulho e pode chamar a criatura.
+
+### Saída e válvulas
+
+Encaixe todos os fusíveis na caixa ao lado da porta de saída para abri-la.
+
+No Esgoto, também é preciso fechar as válvulas dos canos que vazam: **Interagir**
+segura o volante, `D` fecha e `A` abre. `W`, `S` ou **Interagir** soltam.
 
 ### Armários
 
@@ -91,6 +99,7 @@ microfone é solicitada ao abrir o jogo.
 | Riscar parede | Clique esquerdo com o giz na mão | Botão **Riscar** |
 | Girar a marca | Roda do mouse | Botão **Girar** |
 | Jogar giz | `G` com o giz na mão | Botão **Jogar** |
+| Girar válvula | `D` fecha, `A` abre | Joystick para os lados |
 | Arrastar móvel | `E` | Botão **Arrastar** |
 | Pausar | `Esc` | Botão no topo ou botão Voltar |
 
@@ -101,7 +110,9 @@ partida, as mesmas opções podem ser abertas pelo menu de pausa.
 
 As opções são separadas em categorias:
 
-- **Gráficos:** qualidade (Baixa, Média ou Alta), limite de FPS, resolução 3D, FPS visível, VSync e modo leve no PC;
+- **Gráficos:** qualidade (Baixa, Média, Alta ou personalizada), sombras, luzes, distância, portais,
+  resolução 3D, limite de FPS (30, 45, 60 ou ilimitado), FPS visível, VSync e modo leve no PC.
+  As mudanças só valem ao apertar **Aplicar**;
 - **Áudio:** volume geral e configuração do microfone;
 - **Jogabilidade:** sensibilidade do mouse e do toque. No celular, **Editar controles
   na tela** permite mover e redimensionar cada peça do HUD.

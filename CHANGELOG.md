@@ -9,6 +9,18 @@
 - Desempenho: as paredes mudam uma por vez, sem travar o quadro
 - Desempenho: lâmpadas distantes são desligadas
 - Desempenho: o portal atualiza menos quando está longe
+- Visual novo para paredes, pisos, luminárias, móveis, câmeras, saída, fusíveis e giz
+- Personagem novo, com as pernas virando para o lado em que anda
+- Gerador de mapas novo, com formatos e objetos próprios de cada ambiente
+- Criatura mais esperta, que lembra de você entre uma partida e outra
+- Sons de passos por tipo de piso e som ambiente de cada lugar
+- Esgoto: válvulas para fechar antes de sair
+- Estacionamento: carros abandonados, alguns com alarme que atrai a criatura
+- Vazio Azul: céu estrelado, móveis flutuando e chão que acende a cada passo
+- Armário com interior em 3D, parado enquanto a câmera mexe
+- Morrer leva a uma tela preta e de volta à mesma fase, com o mesmo mapa
+- Partida sem mensagens na tela, só com as contagens
+- Gráficos: sombras, limite de quadros e ajustes separados, com botão Aplicar
 
 ## 0.22.0
 

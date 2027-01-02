@@ -6,7 +6,9 @@ const Decoracao := preload("res://scripts/decoracao.gd")
 const Piscada := preload("res://scripts/piscada.gd")
 const Sistemas := preload("res://scripts/sistemas.gd")
 const Interacao := preload("res://scripts/interacao.gd")
+const Gerador := preload("res://scripts/gerador.gd")
 const PainelSaida := preload("res://scripts/painel_saida.gd")
+const Valvula := preload("res://scripts/valvula.gd")
 
 @export var fusivel_scene: PackedScene
 @export var giz_scene: PackedScene
@@ -17,7 +19,7 @@ const PainelSaida := preload("res://scripts/painel_saida.gd")
 @onready var transicao: ColorRect = $HUD/Transicao
 @onready var titulo: Label = $HUD/Transicao/Titulo
 
-const SHADER_PAREDE := preload("res://shaders/parede.gdshader")
+const Superficies := preload("res://scripts/superficies.gd")
 const ARQUIVO_RECORDE := "user://recorde.cfg"
 
 const DIRECOES: Array[Vector2i] = [
@@ -41,8 +43,8 @@ const TEMAS := [
 		"teto": Color(0.1, 0.12, 0.08), "luz": Color(0.65, 0.85, 0.35), "neblina": 0.07},
 	{"nome": "Hotel Antigo", "parede": Color(0.35, 0.18, 0.2), "chao": Color(0.28, 0.1, 0.1),
 		"teto": Color(0.45, 0.38, 0.3), "luz": Color(1.0, 0.75, 0.45), "neblina": 0.025},
-	{"nome": "Vazio Azul", "parede": Color(0.1, 0.13, 0.3), "chao": Color(0.05, 0.06, 0.15),
-		"teto": Color(0.02, 0.03, 0.08), "luz": Color(0.4, 0.55, 1.0), "neblina": 0.08},
+	{"nome": "Vazio Azul", "parede": Color(0.15, 0.19, 0.42), "chao": Color(0.07, 0.09, 0.2),
+		"teto": Color(0.02, 0.03, 0.08), "luz": Color(0.5, 0.64, 1.0), "neblina": 0.04},
 	{"nome": "Escola Abandonada", "parede": Color(0.48, 0.43, 0.32), "chao": Color(0.19, 0.17, 0.14),
 		"teto": Color(0.58, 0.56, 0.48), "luz": Color(1.0, 0.86, 0.62), "neblina": 0.035},
 	{"nome": "Estacionamento", "parede": Color(0.28, 0.3, 0.33), "chao": Color(0.12, 0.13, 0.15),
@@ -54,13 +56,31 @@ const TEMAS := [
 	{"nome": "Arquivo Subterrâneo", "parede": Color(0.31, 0.27, 0.22), "chao": Color(0.13, 0.12, 0.1),
 		"teto": Color(0.2, 0.18, 0.15), "luz": Color(0.85, 0.72, 0.48), "neblina": 0.045},
 ]
-const LAYOUTS := ["corredores", "salas", "salão", "avenidas", "apertado", "galpão"]
+# Formatos que combinam com cada ambiente
+const LAYOUTS_DO_TEMA := {
+	"Escritório Amarelo": ["escritórios", "salas", "corredores", "fileiras"],
+	"Porão de Concreto": ["apertado", "corredores", "salas"],
+	"Ala Vermelha": ["corredores", "apertado", "avenidas"],
+	"Piscinas": ["átrio", "salão", "galpão"],
+	"Hospital Abandonado": ["escritórios", "avenidas", "salas"],
+	"Esgoto": ["corredores", "apertado", "avenidas"],
+	"Hotel Antigo": ["escritórios", "corredores", "átrio"],
+	"Vazio Azul": ["salão", "átrio", "galpão"],
+	"Escola Abandonada": ["escritórios", "fileiras", "avenidas"],
+	"Estacionamento": ["galpão", "fileiras", "salão"],
+	"Shopping Abandonado": ["átrio", "avenidas", "salão"],
+	"Fábrica Desativada": ["galpão", "fileiras", "salas"],
+	"Arquivo Subterrâneo": ["fileiras", "apertado", "salas"],
+}
+const LAYOUTS := ["corredores", "salas", "salão", "avenidas", "apertado", "galpão",
+	"átrio", "escritórios", "fileiras"]
 
 # "static" mantém os valores quando a cena é recarregada
 static var fase: int = 1
 static var ultimo_tema: int = -1
 static var ultimo_layout: int = -1
-static var repetir: bool = false # tentar de novo a mesma fase
+static var repetir: bool = false # morreu: volta para a mesma fase
+static var semente: int = 0 # do mapa atual, para ele se repetir
 static var giz_inicial: int = 0
 
 var largura: int
@@ -72,6 +92,7 @@ var layout: String
 var inicio: Vector2i
 var saida_celula: Vector2i
 var passagens: Dictionary = {}
+var gerador: Gerador
 var materiais: Dictionary = {}
 
 var quantidade_fusiveis: int
@@ -80,9 +101,8 @@ var terminou: bool = false
 var malha_ponta: CylinderMesh # uma só para todas as paredes
 var malhas_piso: Dictionary = {} # blocos de piso do mesmo tamanho
 var tempo_culling_luzes: float = 0.0
+var luzes_na_hora: bool = true # sem transição na próxima escolha
 var lampadas: Array[OmniLight3D] = []
-var ultima_mensagem: String = ""
-var tempo_mensagem: float = 0.0
 var mods: Dictionary
 var piscada: CanvasLayer
 var relogio_piscada: Timer
@@ -94,18 +114,16 @@ var paredes: Dictionary = {} # paredes internas, que podem mudar
 var vertices: Dictionary = {} # cantos da grade, deslocados para criar ângulos
 
 @onready var contador: Label = $HUD/VBoxContainer/Contador
-@onready var mensagem: Label = $HUD/VBoxContainer/Mensagem
 
 
 func _ready() -> void:
-	randomize()
 	giz_inicial = preload("res://scripts/inventario.gd").giz
 	add_to_group("main")
 	mods = Modificadores.para_fase(fase)
 	sortear_fase()
 	gerar_labirinto()
 	aplicar_layout()
-	inicio = Vector2i(randi() % largura, randi() % altura)
+	inicio = gerador.escolher_inicio()
 	saida_celula = celula_da_saida()
 	criar_ambiente()
 	criar_mapa()
@@ -119,8 +137,16 @@ func _ready() -> void:
 	criar_saida()
 	Decoracao.espalhar(self)
 	preload("res://scripts/esconderijo.gd").espalhar(self)
+	if tema["nome"] == "Esgoto":
+		Valvula.espalhar(self)
+		atualizar_contador()
+	if tema["nome"] == "Estacionamento":
+		preload("res://scripts/estacionamento.gd").espalhar(self)
 	preload("res://scripts/cenario.gd").espalhar(self)
 	preload("res://scripts/posteres.gd").espalhar(self)
+	if tema["nome"] == "Vazio Azul":
+		add_child(preload("res://scripts/vazio.gd").new())
+	seed(semente + 1) # as câmeras também ficam no mesmo lugar
 	criar_piscada()
 	sistemas = Sistemas.new()
 	add_child(sistemas)
@@ -131,28 +157,19 @@ func _ready() -> void:
 	var arrastar := preload("res://scripts/arrastar.gd").new()
 	arrastar.name = "Arrastar"
 	add_child(arrastar)
+	randomize() # o mapa está pronto; daqui em diante cada tentativa é diferente
 	add_child(preload("res://scripts/criatura.gd").new())
+	add_child(preload("res://scripts/ambiencia.gd").new())
 	abrir_fase()
 
 
 func _process(delta: float) -> void:
 	if not terminou:
 		Estatisticas.tempo += delta
-	atualizar_mensagem(delta)
 	tempo_culling_luzes += delta
 	if tempo_culling_luzes >= 0.4:
 		tempo_culling_luzes = 0.0
 		atualizar_luzes_proximas()
-
-
-# Toda mensagem nova aparece e some depois de 4 segundos
-func atualizar_mensagem(delta: float) -> void:
-	if mensagem.text != ultima_mensagem:
-		ultima_mensagem = mensagem.text
-		tempo_mensagem = 4.0
-	elif not transicao.visible:
-		tempo_mensagem -= delta
-	mensagem.modulate.a = clampf(tempo_mensagem, 0.0, 1.0)
 
 
 func criar_piscada() -> void:
@@ -181,10 +198,16 @@ func sortear_diferente(total: int, anterior: int) -> int:
 
 
 func sortear_fase() -> void:
-	if not repetir: # quem morreu volta para o mesmo lugar
+	if not repetir: # quem morreu volta para o mesmo mapa
+		randomize()
 		ultimo_tema = sortear_diferente(TEMAS.size(), ultimo_tema)
-		ultimo_layout = sortear_diferente(LAYOUTS.size(), ultimo_layout)
+		var combinam: Array = LAYOUTS_DO_TEMA[TEMAS[ultimo_tema]["nome"]].filter(
+			func(nome): return LAYOUTS.find(nome) != ultimo_layout
+		)
+		ultimo_layout = LAYOUTS.find(combinam.pick_random())
+		semente = randi()
 	repetir = false
+	seed(semente)
 	tema = TEMAS[ultimo_tema]
 	layout = LAYOUTS[ultimo_layout]
 
@@ -207,22 +230,21 @@ func sortear_fase() -> void:
 		"galpão": # Espaços enormes.
 			tamanho_celula = randf_range(7.0 + aumento_escala * 0.5, 8.5 + aumento_escala * 0.5)
 			altura_parede = randf_range(5.0, 6.0)
+		"átrio": # Pé-direito alto.
+			altura_parede = randf_range(4.0, 5.0)
+		"escritórios": # Salas pequenas, com teto de escritório.
+			tamanho_celula = randf_range(3.8, 4.8) + aumento_escala * 0.5
+			altura_parede = randf_range(2.8, 3.2)
+
+	if tema["nome"] == "Vazio Azul": # alto, para caber o que flutua
+		altura_parede = maxf(altura_parede, 4.6)
+	elif tema["nome"] == "Estacionamento": # cabe um carro e sobra passagem
+		tamanho_celula = maxf(tamanho_celula, 5.4)
 
 	# A quantidade de objetivos aumenta aos poucos, sem crescer indefinidamente.
 	quantidade_fusiveis = randi_range(2, mini(3 + fase / 2, 10))
 
-	for nome in ["chao", "teto"]:
-		var material := StandardMaterial3D.new()
-		material.albedo_color = tema[nome]
-		material.roughness = 0.9
-		materiais[nome] = material
-
-	var parede := ShaderMaterial.new()
-	parede.shader = SHADER_PAREDE
-	parede.set_shader_parameter("tex_ruido", preload("res://texturas/ruido.png"))
-	parede.set_shader_parameter("cor", tema["parede"])
-	parede.set_shader_parameter("altura", altura_parede)
-	materiais["parede"] = parede
+	materiais = Superficies.criar(tema, altura_parede, tamanho_celula, posicao_centro(Vector2i.ZERO))
 
 
 func dentro(celula: Vector2i) -> bool:
@@ -241,85 +263,15 @@ func gerar_labirinto() -> void:
 		for x in range(largura):
 			passagens[Vector2i(x, y)] = {}
 
-	var primeira := Vector2i(randi() % largura, randi() % altura)
-	var visitadas := {primeira: true}
-	var pilha: Array[Vector2i] = [primeira]
-
-	while not pilha.is_empty():
-		var atual: Vector2i = pilha.back()
-		var livres: Array[Vector2i] = []
-
-		for direcao in DIRECOES:
-			if dentro(atual + direcao) and not visitadas.has(atual + direcao):
-				livres.append(direcao)
-
-		if livres.is_empty():
-			pilha.pop_back()
-			continue
-
-		var escolhida: Vector2i = livres.pick_random()
-		abrir(atual, escolhida)
-		visitadas[atual + escolhida] = true
-		pilha.append(atual + escolhida)
+	gerador = Gerador.new(self)
+	gerador.estruturar()
+	gerador.preencher()
 
 
 func aplicar_layout() -> void:
-	# A progressão adiciona conexões extras gradualmente.
-	var progresso := clampf(float(fase - 1) / 15.0, 0.0, 1.0)
-	var aumento_conexoes := progresso * 0.12
-	var chance_extra := 0.08
-
-	match layout:
-		"salas":
-			chance_extra = 0.05 + aumento_conexoes * 0.5
-			var area := largura * altura
-			var quantidade_base := clampi(int(area / 45.0), 3, 12)
-			criar_salas(randi_range(quantidade_base, mini(quantidade_base + 3, 15)))
-		"salão":
-			chance_extra = minf(0.82, 0.7 + aumento_conexoes)
-		"avenidas":
-			chance_extra = 0.03 + aumento_conexoes * 0.35
-			var avenidas_base := 2 + int(progresso * 2.0)
-			criar_avenidas(randi_range(avenidas_base, avenidas_base + 2))
-		"apertado":
-			chance_extra = 0.04 + aumento_conexoes * 0.25
-		"galpão":
-			chance_extra = minf(0.68, 0.5 + aumento_conexoes)
-
-	for celula in passagens:
-		for direcao in [Vector2i(1, 0), Vector2i(0, 1)]:
-			if randf() < chance_extra:
-				abrir(celula, direcao)
-
-
-# Corredores retos que atravessam o mapa inteiro
-func criar_avenidas(quantidade: int) -> void:
-	for i in range(quantidade):
-		if i % 2 == 0:
-			var linha := randi() % altura
-			for x in range(largura - 1):
-				abrir(Vector2i(x, linha), Vector2i(1, 0))
-		else:
-			var coluna := randi() % largura
-			for y in range(altura - 1):
-				abrir(Vector2i(coluna, y), Vector2i(0, 1))
-
-
-func criar_salas(quantidade: int) -> void:
-	var tamanho_max_sala := 3 + mini(int((fase - 1) / 5), 2)
-	for i in range(quantidade):
-		var tam := Vector2i(
-			randi_range(2, tamanho_max_sala),
-			randi_range(2, tamanho_max_sala)
-		)
-		var canto := Vector2i(randi() % (largura - tam.x + 1), randi() % (altura - tam.y + 1))
-
-		for y in range(tam.y):
-			for x in range(tam.x):
-				if x < tam.x - 1:
-					abrir(canto + Vector2i(x, y), Vector2i(1, 0))
-				if y < tam.y - 1:
-					abrir(canto + Vector2i(x, y), Vector2i(0, 1))
+	gerador.abrir_extras()
+	gerador.dar_voltas()
+	gerador.conferir_pilares()
 
 
 func celula_mais_distante(origem: Vector2i) -> Vector2i:
@@ -352,7 +304,10 @@ func criar_ambiente() -> void:
 	ambiente.background_color = Color.BLACK
 	ambiente.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	ambiente.ambient_light_color = tema["luz"]
-	ambiente.ambient_light_energy = 0.25
+	ambiente.ambient_light_energy = 0.2
+	# Segura o brilho perto das lâmpadas sem estourar a cor
+	ambiente.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	ambiente.tonemap_white = 2.0
 	ambiente.fog_enabled = true
 	ambiente.fog_light_color = tema["parede"].darkened(0.6)
 	ambiente.fog_light_energy = 1.0
@@ -402,15 +357,16 @@ func criar_piso(posicao: Vector3, tamanho: Vector3, material: Material) -> void:
 				0.0,
 				(y + celulas.y / 2.0 - altura / 2.0) * tamanho_celula
 			)
+			visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			piso.add_child(visual)
 
 
 # Desloca os cantos da grade. Paredes vizinhas usam o mesmo canto, então se encontram
 func gerar_vertices() -> void:
-	var limite := tamanho_celula * distorcao
-
 	for j in range(altura + 1):
 		for i in range(largura + 1):
+			# Salas e colunas ficam mais retas que os corredores
+			var limite := tamanho_celula * distorcao * gerador.folga(Vector2i(i, j))
 			var ponto := Vector3(
 				(i - largura / 2.0) * tamanho_celula,
 				0.0,
@@ -454,16 +410,14 @@ func criar_mapa() -> void:
 				var lados := pontas(chave)
 				paredes[chave] = criar_parede(lados[0], lados[1])
 
-		var abre_area := abertas.has(Vector2i(1, 0)) and abertas.has(Vector2i(0, 1))
-		if abre_area and randf() < 0.5:
-			var canto: Vector3 = vertices[celula + Vector2i.ONE]
-			var pilar := criar_bloco(
-				canto + Vector3(0, altura_parede / 2.0, 0),
-				Vector3(0.8, altura_parede, 0.8),
-				materiais["parede"]
-			)
-			if randf() < 0.6:
-				Decoracao.manchar_pilar(pilar, mancha, altura_parede)
+	for canto in gerador.pilares:
+		var pilar := criar_bloco(
+			vertices[canto] + Vector3(0, altura_parede / 2.0, 0),
+			Vector3(0.8, altura_parede, 0.8),
+			materiais["parede"]
+		)
+		if randf() < 0.6:
+			Decoracao.manchar_pilar(pilar, mancha, altura_parede)
 
 
 func criar_parede(a: Vector3, b: Vector3) -> StaticBody3D:
@@ -484,7 +438,7 @@ func criar_parede(a: Vector3, b: Vector3) -> StaticBody3D:
 	for i in 2:
 		var visual := MeshInstance3D.new()
 		visual.mesh = malha_ponta
-		visual.material_override = materiais["parede"]
+		visual.material_override = materiais["quina"]
 		# De longe a quina quase não aparece: poupa dois desenhos por parede
 		visual.visibility_range_end = 24.0
 		visual.visibility_range_end_margin = 2.0
@@ -574,13 +528,23 @@ func criar_luzes() -> void:
 		var luz: OmniLight3D = lampada_scene.instantiate()
 		luz.position = posicao_centro(celula) + Vector3(0, altura_parede - 0.4, 0)
 		luz.light_color = tema["luz"]
-		luz.light_energy = randf_range(0.6, 1.3)
+		luz.energia = randf_range(1.0, 1.9)
 		luz.omni_range = tamanho_celula * 1.3
-		luz.shadow_enabled = false
+		luz.shadow_bias = 0.06
+		luz.shadow_normal_bias = 1.5
 		luz.distance_fade_enabled = true
 		# Lâmpadas distantes se apagam aos poucos e não custam nada
 		add_child(luz)
 		lampadas.append(luz)
+
+	var paineis := Superficies.luminarias(lampadas.size(), tema["luz"], tamanho_celula)
+	add_child(paineis)
+	for i in lampadas.size():
+		var lugar := Vector3(lampadas[i].position.x, altura_parede - 0.02, lampadas[i].position.z)
+		paineis.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, lugar))
+		lampadas[i].luminarias = paineis.multimesh
+		lampadas[i].indice = i
+		lampadas[i].atualizar_brilho()
 	aplicar_qualidade()
 
 
@@ -592,23 +556,34 @@ func aplicar_qualidade() -> void:
 		luz.distance_fade_length = perfil["luz_sumir"]
 	get_tree().set_group("moveis_visuais", "visibility_range_end", perfil["objetos"])
 	tempo_culling_luzes = 1.0 # refaz a escolha das lâmpadas já
+	luzes_na_hora = true
 
 
 func atualizar_luzes_proximas() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	var proximas: Array[Dictionary] = []
+	var distancias: Dictionary = {}
 	for luz in lampadas:
-		var distancia := camera.global_position.distance_squared_to(luz.global_position)
-		proximas.append({"luz": luz, "distancia": distancia})
-	proximas.sort_custom(func(a: Dictionary, b: Dictionary): return a["distancia"] < b["distancia"])
+		distancias[luz] = camera.global_position.distance_to(luz.global_position)
+	var ordem := lampadas.duplicate()
+	ordem.sort_custom(func(a, b): return distancias[a] < distancias[b])
 	var perfil: Dictionary = Config.perfil()
-	var alcance: float = perfil["luz_inicio"] + perfil["luz_sumir"] # daí em diante já sumiu
-	for i in proximas.size():
-		proximas[i]["luz"].aproximar(
-			i < perfil["lampadas"] and float(proximas[i]["distancia"]) < alcance * alcance
+	var limite: float = perfil["luz_inicio"] + perfil["luz_sumir"] # daí em diante já sumiu
+	var maximo: int = perfil["lampadas"]
+	if ordem.size() > maximo:
+		limite = minf(limite, distancias[ordem[maximo]])
+	var com_sombra: int = Config.LUZES_COM_SOMBRA[perfil["sombras"]]
+	var limite_sombra := 0.0
+	if com_sombra > 0:
+		limite_sombra = distancias[ordem[com_sombra]] if ordem.size() > com_sombra else limite
+	# A última escolhida chega a zero bem quando a próxima toma o lugar dela
+	for luz in ordem:
+		luz.aproximar(
+			clampf((limite - distancias[luz]) / (limite * 0.3), 0.0, 1.0), luzes_na_hora,
+			clampf((limite_sombra - distancias[luz]) / maxf(limite_sombra * 0.3, 0.01), 0.0, 1.0)
 		)
+	luzes_na_hora = false
 
 
 func posicionar_jogador() -> void:
@@ -648,36 +623,41 @@ func criar_fusiveis() -> void:
 	if fusivel_scene == null:
 		push_error("Arraste Fusivel.tscn para 'Fusivel Scene' no Inspector.")
 		return
-	espalhar(fusivel_scene, quantidade_fusiveis, 0.5)
+	espalhar(fusivel_scene, quantidade_fusiveis, 0.27) # em pé no chão
 
 
 func criar_giz() -> void:
 	if giz_scene == null:
 		push_error("Arraste Giz.tscn para 'Giz Scene' no Inspector.")
 		return
-	espalhar(giz_scene, maxi(1, roundi(quantidade_giz * mods["giz"])), 0.3)
+	espalhar(giz_scene, maxi(1, roundi(quantidade_giz * mods["giz"])), 0.01)
 
 
-# A célula da borda com o caminho mais longo até o início
 func celula_da_saida() -> Vector2i:
-	var visitadas := {inicio: true}
-	var fila: Array[Vector2i] = [inicio]
-	var ultima := inicio
+	return saida_mais_longe(inicio)[0]
 
-	while not fila.is_empty():
-		var atual: Vector2i = fila.pop_front()
-		var borda := atual.x == 0 or atual.y == 0 or atual.x == largura - 1 or atual.y == altura - 1
-		if borda:
+
+# A célula da borda com o caminho mais longo até a origem: [célula, passos]
+func saida_mais_longe(origem: Vector2i) -> Array:
+	var passos := {origem: 0}
+	var fila: Array[Vector2i] = [origem]
+	var ultima := origem
+	var i := 0
+
+	while i < fila.size():
+		var atual := fila[i]
+		i += 1
+		if atual.x == 0 or atual.y == 0 or atual.x == largura - 1 or atual.y == altura - 1:
 			ultima = atual
 		for direcao in passagens[atual]:
-			if not visitadas.has(atual + direcao):
-				visitadas[atual + direcao] = true
+			if not passos.has(atual + direcao):
+				passos[atual + direcao] = passos[atual] + 1
 				fila.append(atual + direcao)
 
-	return ultima
+	return [ultima, passos[ultima]]
 
 
-# Painel preso numa parede externa, que nunca muda de lugar
+# Porta e painel presos numa parede externa, que nunca muda de lugar
 func criar_saida() -> void:
 	var c := saida_celula
 	var a: Vector3
@@ -705,14 +685,15 @@ func criar_saida() -> void:
 		Basis.looking_at(-normal),
 		meio + normal * (ESPESSURA / 2.0 + 0.07) + Vector3(0, 1.3, 0)
 	)
+	painel.position += painel.basis.x * PainelSaida.DESLOCA
 	add_child(painel)
 
 
-func concluir_fase() -> void:
+func concluir_fase(espera: float = 0.0) -> void:
 	if terminou:
 		return
 	terminou = true
-	fechar_fase()
+	fechar_fase(espera)
 
 
 # Começa preto com o nome da fase e clareia
@@ -725,7 +706,10 @@ func abrir_fase() -> void:
 	var jogador := get_tree().get_first_node_in_group("player")
 	jogador.set_physics_process(false)
 
-	titulo.text = "Fase %d\n%s\n%s\n%s" % [fase, tema["nome"], registrar_recorde(), mods["aviso"]]
+	registrar_recorde()
+	titulo.text = "Fase %d\n%s\n\nFusíveis: %d" % [fase, tema["nome"], quantidade_fusiveis]
+	if valvulas_abertas() > 0:
+		titulo.text += "\nVálvulas: %d" % valvulas_abertas()
 	transicao.modulate.a = 1.0
 	transicao.show()
 
@@ -737,7 +721,7 @@ func abrir_fase() -> void:
 
 
 # Escurece e só então carrega a próxima fase
-func fechar_fase() -> void:
+func fechar_fase(espera: float = 0.0) -> void:
 	get_tree().get_first_node_in_group("player").set_physics_process(false)
 	fase += 1
 
@@ -746,6 +730,7 @@ func fechar_fase() -> void:
 	transicao.show()
 
 	var tween := create_tween()
+	tween.tween_interval(espera) # a porta abre antes de escurecer
 	tween.tween_property(transicao, "modulate:a", 1.0, 0.8)
 	tween.tween_callback(get_tree().reload_current_scene)
 
@@ -774,25 +759,32 @@ func coletar_fusivel() -> void:
 	Estatisticas.fusiveis += 1
 	atualizar_contador()
 
-	if fusiveis_coletados >= quantidade_fusiveis:
-		mensagem.text = "Todos os fusíveis encontrados. Leve até o painel na parede."
-
 
 func atualizar_contador() -> void:
 	contador.text = "Fase %d | Fusíveis: %d / %d" % [fase, fusiveis_coletados, quantidade_fusiveis]
+	var total := get_tree().get_nodes_in_group("valvula").size()
+	if total > 0:
+		contador.text += " | Válvulas: %d / %d" % [total - valvulas_abertas(), total]
 
-# Salva a maior fase alcançada e devolve o texto da transição
-func registrar_recorde() -> String:
+
+func valvulas_abertas() -> int:
+	return get_tree().get_nodes_in_group("valvula").filter(func(v): return not v.fechada).size()
+
+
+func fechou_valvula() -> void:
+	atualizar_contador()
+	get_tree().call_group("saida", "atualizar")
+
+
+# Salva a maior fase alcançada
+func registrar_recorde() -> void:
 	var config := ConfigFile.new()
 	config.load(ARQUIVO_RECORDE) # na primeira vez o arquivo não existe
 	var recorde: int = config.get_value("jogo", "fase", 1)
 
-	if fase <= recorde:
-		return "Recorde: %d" % recorde
-
-	config.set_value("jogo", "fase", fase)
-	config.save(ARQUIVO_RECORDE)
-	return "Novo recorde!"
+	if fase > recorde:
+		config.set_value("jogo", "fase", fase)
+		config.save(ARQUIVO_RECORDE)
 
 
 func recorde_atual() -> int:

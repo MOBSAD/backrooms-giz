@@ -78,7 +78,6 @@ func apagao() -> void:
 	ambiente.ambient_light_energy = energia
 	ambiente.fog_light_energy = neblina
 	get_tree().call_group("lampadas", "ligar", true)
-	main.mensagem.text = ""
 
 # Cada mudança "gasta" um pouco do giz
 func envelhecer_marcas() -> void:

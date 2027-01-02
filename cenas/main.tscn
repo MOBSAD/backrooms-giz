@@ -80,9 +80,6 @@ layout_mode = 2
 custom_maximum_size = Vector2(200, 24)
 layout_mode = 2
 
-[node name="Mensagem" type="Label" parent="HUD/VBoxContainer" unique_id=1298018260]
-layout_mode = 2
-
 [node name="Itens" type="HBoxContainer" parent="HUD"]
 anchors_preset = 7
 anchor_left = 0.5

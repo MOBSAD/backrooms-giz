@@ -160,6 +160,8 @@ func posicionar() -> void:
 func procurar() -> Node3D:
 	if player.esconderijo:
 		return player.esconderijo # de dentro, só dá para sair
+	if player.valvula:
+		return player.valvula
 	var camera := get_viewport().get_camera_3d()
 	var melhor: Node3D = null
 	var menor := deg_to_rad(35.0)

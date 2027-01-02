@@ -85,3 +85,4 @@ func cair(onde: Vector3) -> void:
 	estalo.global_position = onde
 	estalo.play()
 	get_tree().call_group("criatura", "ouvir_impacto", onde)
+	get_tree().call_group("carro", "ouvir_impacto", onde)

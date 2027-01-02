@@ -3,52 +3,54 @@ extends RefCounted
 # Só o jogador esbarra neles (camada 2): não atrapalham a criatura nem os raios.
 
 const CAMADA := 2
-const MADEIRA := Color(0.36, 0.22, 0.11)
-const METAL := Color(0.38, 0.4, 0.43)
-const ESCURO := Color(0.09, 0.09, 0.1)
+# O alfa diz do que é feito: 1 = fosco, 0,3 = metal polido, 0 = brilha (ver movel.gdshader)
+const MADEIRA := Color(0.36, 0.22, 0.11, 0.7)
+const METAL := Color(0.38, 0.4, 0.43, 0.35)
+const ESCURO := Color(0.09, 0.09, 0.1, 0.5)
 const BRANCO := Color(0.82, 0.84, 0.8)
 const PAPELAO := Color(0.52, 0.38, 0.2)
-const FERRUGEM := Color(0.42, 0.2, 0.08)
+const FERRUGEM := Color(0.42, 0.2, 0.08, 0.8)
 const VERDE := Color(0.14, 0.36, 0.16)
 const VERMELHO := Color(0.5, 0.08, 0.08)
 const AZUL := Color(0.12, 0.35, 0.65)
-const TELA := Color(0.12, 0.3, 0.32)
 
 # Do que cada objeto é feito (define o som); o que não está aqui é metal
 const FEITO_DE := {
 	"mesa": "madeira", "carteira": "madeira", "cadeira": "madeira", "banco": "madeira",
 	"caixas": "papelao", "cama": "tecido", "maca": "tecido", "espreguicadeira": "plastico",
 	"planta": "plastico", "cone": "plastico", "manequim": "plastico", "abajur": "tecido",
-	"pneus": "borracha", "cristal": "cristal",
+	"pneus": "borracha", "cristal": "cristal", "poltrona": "tecido", "bebedouro": "plastico",
+	"lixeira": "plastico",
 }
 
 # Cada tema, na ordem de TEMAS no main.gd
 const TEMAS := [
-	["mesa", "cadeira", "arquivo", "planta"], # escritório
-	["caixas", "barril", "estante"], # porão
-	["cadeira", "caixas", "barril", "cano"], # ala vermelha
-	["espreguicadeira", "boia", "planta"], # piscinas
-	["maca", "soro", "armario", "cadeira"], # hospital
+	["mesa", "mesa", "cadeira", "arquivo", "planta", "bebedouro"], # escritório
+	["caixas", "barril", "estante", "maquina"], # porão
+	["cadeira", "poltrona", "barril", "abajur"], # ala vermelha
+	["espreguicadeira", "espreguicadeira", "boia", "planta"], # piscinas
+	["maca", "maca", "soro", "armario", "bebedouro"], # hospital
 	["cano", "cano", "barril", "entulho"], # esgoto
-	["cama", "abajur", "cadeira", "planta"], # hotel
-	["cristal", "cristal", "entulho"], # vazio azul
-	["carteira", "carteira", "armario", "estante"], # escola
-	["cone", "pneus", "barril"], # estacionamento
-	["manequim", "banco", "planta", "caixas"], # shopping
-	["maquina", "cano", "barril", "caixas"], # fábrica
+	["cama", "abajur", "poltrona", "planta"], # hotel
+	["cristal", "cristal", "cristal", "entulho"], # vazio azul
+	["carteira", "carteira", "armario", "estante", "bebedouro"], # escola
+	["cone", "pneus", "barril", "lixeira"], # estacionamento
+	["manequim", "banco", "planta", "lixeira"], # shopping
+	["maquina", "maquina", "cano", "barril", "caixas"], # fábrica
 	["estante", "estante", "arquivo", "caixas"], # arquivo
 ]
 
 # Os que têm partes sorteadas ganham alguns modelos diferentes
-const VARIACOES := {"estante": 4, "entulho": 4, "cristal": 4}
+const VARIACOES := {"estante": 4, "entulho": 4, "cristal": 4, "planta": 3, "caixas": 3}
 
 static var cache: Dictionary = {}
 static var modelos: Dictionary = {} # cada móvel é montado uma vez: [malha, forma da colisão]
-static var material_unico: StandardMaterial3D
+static var material_unico: ShaderMaterial
 
 
 static func espalhar(main: Node3D) -> void:
 	var lista: Array = TEMAS[main.ultimo_tema % TEMAS.size()]
+	material().set_shader_parameter("tom", main.tema["parede"])
 	var tubo_teto := CylinderMesh.new()
 	tubo_teto.bottom_radius = 0.09
 	tubo_teto.top_radius = 0.09
@@ -68,6 +70,7 @@ static func espalhar(main: Node3D) -> void:
 			var teto := _objeto(main, centro + Vector3(0, main.altura_parede - 0.18, 0))
 			teto.rotation.y = 0.0 if randf() < 0.5 else PI / 2.0
 			var tubo := _peca(teto, tubo_teto, Vector3.ZERO, FERRUGEM)
+			tubo.visibility_range_end = Config.perfil()["objetos"]
 			tubo.rotation.z = PI / 2.0
 
 		if celula in main.celulas_com_armario or celula == main.inicio or celula == main.saida_celula or randf() > 0.45:
@@ -87,26 +90,33 @@ static func _objeto(main: Node3D, posicao: Vector3) -> Node3D:
 	return no
 
 
-static func _montar(o: Node3D, nome: String, teto: float) -> void:
+# Só a malha; devolve a forma da colisão (nula = não tem)
+static func _visual(o: Node3D, nome: String, teto: float) -> BoxShape3D:
 	var chave := "%s%d" % [nome, randi() % int(VARIACOES.get(nome, 1))]
+	var Moveis := preload("res://scripts/moveis.gd")
 	if nome == "cano": # vai até o teto, que muda a cada fase
 		chave += "_%.3f" % teto
+	var depois := randi()
 	if not modelos.has(chave):
 		var molde := Node3D.new()
-		var medida := _construir(molde, nome, teto)
+		var medida: Vector3 = Moveis.construir(molde, nome, teto)
 		var forma_nova: BoxShape3D = null
 		if medida != Vector3.ZERO:
 			forma_nova = BoxShape3D.new()
 			forma_nova.size = medida
 		modelos[chave] = [_fundir(molde), forma_nova]
 		molde.free()
+		seed(depois) # criar o modelo ou já tê-lo pronto dá o mesmo mapa
 
 	var unica := MeshInstance3D.new()
 	unica.mesh = modelos[chave][0]
 	_limitar_distancia(unica)
 	o.add_child(unica)
+	return modelos[chave][1]
 
-	var solido: BoxShape3D = modelos[chave][1]
+
+static func _montar(o: Node3D, nome: String, teto: float) -> void:
+	var solido := _visual(o, nome, teto)
 	if solido == null:
 		return
 	var corpo := RigidBody3D.new()
@@ -131,113 +141,6 @@ static func _limitar_distancia(visual: MeshInstance3D) -> void:
 	visual.add_to_group("moveis_visuais")
 
 
-# Monta as peças soltas e devolve o tamanho da colisão (zero = sem colisão)
-static func _construir(o: Node3D, nome: String, teto: float) -> Vector3:
-	var solido := Vector3(0.7, 1.0, 0.6)
-	match nome:
-		"mesa", "carteira":
-			var l := 1.1 if nome == "mesa" else 0.7
-			_cx(o, Vector3(l, 0.06, 0.6), Vector3(0, 0.75, 0), MADEIRA)
-			_pernas(o, l - 0.1, 0.5, 0.74, METAL)
-			if nome == "mesa":
-				_cx(o, Vector3(0.45, 0.3, 0.05), Vector3(0, 1.0, -0.1), ESCURO)
-				_cx(o, Vector3(0.39, 0.24, 0.01), Vector3(0, 1.0, -0.07), TELA)
-			else:
-				_cx(o, Vector3(0.4, 0.05, 0.35), Vector3(0, 0.45, 0.45), MADEIRA)
-				_cx(o, Vector3(0.4, 0.4, 0.04), Vector3(0, 0.7, 0.62), MADEIRA)
-		"cadeira":
-			_cx(o, Vector3(0.45, 0.06, 0.45), Vector3(0, 0.48, 0), MADEIRA)
-			_cx(o, Vector3(0.45, 0.5, 0.05), Vector3(0, 0.76, -0.2), MADEIRA)
-			_pernas(o, 0.37, 0.37, 0.46, METAL)
-			solido = Vector3(0.5, 1.0, 0.5)
-		"arquivo", "armario":
-			var alto := 1.3 if nome == "arquivo" else 1.8
-			var cor := METAL if nome == "arquivo" else AZUL.darkened(0.3)
-			_cx(o, Vector3(0.6, alto, 0.45), Vector3(0, alto / 2.0, 0), cor)
-			for i in 3:
-				_cx(o, Vector3(0.2, 0.04, 0.02), Vector3(0, alto * (0.25 + i * 0.25), 0.235), ESCURO)
-		"estante":
-			for x in [-0.45, 0.45]:
-				_cx(o, Vector3(0.05, 1.8, 0.35), Vector3(x, 0.9, 0), METAL)
-			for i in 4:
-				var y := 0.2 + i * 0.5
-				_cx(o, Vector3(0.9, 0.04, 0.35), Vector3(0, y, 0), METAL)
-				if i < 3:
-					_cx(o, Vector3(randf_range(0.3, 0.75), 0.28, 0.26), Vector3(0, y + 0.16, 0), PAPELAO)
-			solido = Vector3(0.95, 1.8, 0.4)
-		"caixas":
-			_cx(o, Vector3(0.65, 0.5, 0.55), Vector3(0, 0.25, 0), PAPELAO)
-			_cx(o, Vector3(0.45, 0.4, 0.4), Vector3(0.05, 0.7, 0), PAPELAO.darkened(0.2))
-		"barril":
-			_cil(o, 0.3, 0.9, Vector3(0, 0.45, 0), FERRUGEM)
-			for y in [0.2, 0.7]:
-				_cil(o, 0.315, 0.05, Vector3(0, y, 0), ESCURO)
-		"cano":
-			_cil(o, 0.13, teto, Vector3(0, teto / 2.0, 0), FERRUGEM)
-			_cil(o, 0.19, 0.08, Vector3(0, 1.0, 0), METAL)
-			_cil(o, 0.07, 0.3, Vector3(0, 1.0, 0.2), METAL).rotation.x = PI / 2.0
-			solido = Vector3(0.35, 1.5, 0.35)
-		"entulho":
-			for i in 5:
-				var p := _cx(o, Vector3.ONE * randf_range(0.12, 0.3), Vector3(randf_range(-0.3, 0.3), 0.08, randf_range(-0.3, 0.3)), METAL.darkened(0.45))
-				p.rotation = Vector3(randf(), randf(), randf())
-			solido = Vector3.ZERO
-		"maca", "cama", "espreguicadeira", "banco":
-			var cor: Color = {"maca": BRANCO, "cama": VERMELHO, "espreguicadeira": AZUL, "banco": MADEIRA}[nome]
-			_cx(o, Vector3(1.3, 0.16, 0.6), Vector3(0, 0.45, 0), cor)
-			_pernas(o, 1.2, 0.5, 0.4, METAL)
-			if nome == "espreguicadeira":
-				_cx(o, Vector3(0.6, 0.08, 0.6), Vector3(-0.8, 0.68, 0), cor).rotation.z = -0.8
-			elif nome != "banco":
-				_cx(o, Vector3(0.3, 0.1, 0.45), Vector3(-0.45, 0.58, 0), BRANCO)
-			solido = Vector3(1.3, 0.6, 0.6)
-		"soro":
-			_cil(o, 0.02, 1.7, Vector3(0, 0.85, 0), METAL)
-			_cil(o, 0.25, 0.04, Vector3(0, 0.02, 0), METAL)
-			_cx(o, Vector3(0.16, 0.26, 0.07), Vector3(0.1, 1.55, 0), TELA.lightened(0.4))
-			solido = Vector3(0.3, 1.5, 0.3)
-		"planta":
-			_cil(o, 0.2, 0.35, Vector3(0, 0.17, 0), FERRUGEM)
-			for i in 5:
-				_cx(o, Vector3(0.1, 0.65, 0.02), Vector3(0, 0.6, 0), VERDE).rotation = Vector3(0.45, i * TAU / 5.0, 0)
-			solido = Vector3(0.45, 0.9, 0.45)
-		"abajur":
-			_cil(o, 0.025, 1.4, Vector3(0, 0.7, 0), ESCURO)
-			_cil(o, 0.2, 0.3, Vector3(0, 1.5, 0), PAPELAO.lightened(0.3))
-			solido = Vector3(0.35, 1.5, 0.35)
-		"boia":
-			var aro := TorusMesh.new()
-			aro.inner_radius = 0.2
-			aro.outer_radius = 0.4
-			_peca(o, aro, Vector3(0, 0.1, 0), VERMELHO)
-			solido = Vector3.ZERO
-		"cristal":
-			for i in 3:
-				var c := _cx(o, Vector3(0.16, randf_range(0.5, 1.2), 0.16), Vector3((i - 1) * 0.22, 0.3, 0), AZUL.lightened(0.3))
-				c.rotation.z = (1 - i) * 0.3
-		"cone":
-			_cil(o, 0.18, 0.55, Vector3(0, 0.3, 0), Color(0.9, 0.38, 0.05), 0.02)
-			_cx(o, Vector3(0.45, 0.04, 0.45), Vector3(0, 0.02, 0), ESCURO)
-			solido = Vector3(0.45, 0.6, 0.45)
-		"pneus":
-			for i in 3:
-				_cil(o, 0.35, 0.2, Vector3(0, 0.11 + i * 0.22, 0), ESCURO)
-		"manequim":
-			_cil(o, 0.25, 0.04, Vector3(0, 0.02, 0), METAL)
-			_cil(o, 0.03, 0.8, Vector3(0, 0.4, 0), METAL)
-			_cil(o, 0.14, 0.6, Vector3(0, 1.1, 0), BRANCO, 0.22)
-			_cil(o, 0.11, 0.22, Vector3(0, 1.58, 0), BRANCO)
-			solido = Vector3(0.5, 1.7, 0.4)
-		"maquina":
-			_cx(o, Vector3(0.9, 1.2, 0.6), Vector3(0, 0.6, 0), VERDE.darkened(0.3))
-			_cx(o, Vector3(0.5, 0.25, 0.02), Vector3(0, 0.9, 0.31), ESCURO)
-			_cil(o, 0.05, 0.05, Vector3(0.25, 0.6, 0.31), VERMELHO).rotation.x = PI / 2.0
-			_cil(o, 0.1, 0.6, Vector3(-0.2, 1.5, 0), METAL)
-			solido = Vector3(0.9, 1.3, 0.6)
-
-	return solido
-
-
 # Junta as peças numa malha só: cada objeto vira um único desenho
 static func _fundir(o: Node3D) -> ArrayMesh:
 	var vertices := PackedVector3Array()
@@ -249,7 +152,7 @@ static func _fundir(o: Node3D) -> ArrayMesh:
 		var v := filho as MeshInstance3D
 		if v == null:
 			continue
-		var dados: Array = (v.mesh as PrimitiveMesh).get_mesh_arrays()
+		var dados: Array = v.mesh.surface_get_arrays(0)
 		var pontos: PackedVector3Array = dados[Mesh.ARRAY_VERTEX]
 		var direcoes: PackedVector3Array = dados[Mesh.ARRAY_NORMAL]
 		var cor: Color = (v.material_override as StandardMaterial3D).albedo_color
@@ -264,12 +167,6 @@ static func _fundir(o: Node3D) -> ArrayMesh:
 		o.remove_child(v)
 		v.free()
 
-	if material_unico == null:
-		material_unico = StandardMaterial3D.new()
-		material_unico.vertex_color_use_as_albedo = true
-		material_unico.vertex_color_is_srgb = true
-		material_unico.roughness = 0.85
-
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -278,12 +175,20 @@ static func _fundir(o: Node3D) -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var malha := ArrayMesh.new()
 	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	malha.surface_set_material(0, material_unico)
+	malha.surface_set_material(0, material())
 
 	return malha
 
 
-static func _peca(pai: Node3D, malha: PrimitiveMesh, posicao: Vector3, cor: Color) -> MeshInstance3D:
+static func material() -> ShaderMaterial:
+	if material_unico == null:
+		material_unico = ShaderMaterial.new()
+		material_unico.shader = preload("res://shaders/movel.gdshader")
+		material_unico.set_shader_parameter("tex_ruido", preload("res://texturas/ruido.png"))
+	return material_unico
+
+
+static func _peca(pai: Node3D, malha: Mesh, posicao: Vector3, cor: Color) -> MeshInstance3D:
 	if not cache.has(cor):
 		var material := StandardMaterial3D.new()
 		material.albedo_color = cor
@@ -299,9 +204,55 @@ static func _peca(pai: Node3D, malha: PrimitiveMesh, posicao: Vector3, cor: Colo
 
 
 static func _cx(pai: Node3D, tamanho: Vector3, posicao: Vector3, cor: Color) -> MeshInstance3D:
-	var malha := BoxMesh.new()
-	malha.size = tamanho
-	return _peca(pai, malha, posicao, cor)
+	return _peca(pai, _caixa(tamanho), posicao, cor)
+
+
+# Caixa de cantos arredondados com os mesmos 24 vértices de uma comum:
+# cada face encolhe e as normais se misturam nas quinas
+static func _caixa(tamanho: Vector3) -> ArrayMesh:
+	var m := tamanho / 2.0
+	var b := minf(0.022, minf(m.x, minf(m.y, m.z)) * 0.45)
+	var pontos := PackedVector3Array()
+	var normais := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for i in 8:
+		var s := Vector3(1 if i & 1 else -1, 1 if i & 2 else -1, 1 if i & 4 else -1)
+		for eixo in 3:
+			var p := (m - Vector3.ONE * b) * s
+			p[eixo] = m[eixo] * s[eixo]
+			var n := Vector3.ZERO
+			n[eixo] = s[eixo]
+			pontos.append(p)
+			normais.append(n)
+	var tri := func(x: int, y: int, z: int):
+		# Frente no sentido horário, olhando de fora
+		var fora := normais[x] + normais[y] + normais[z]
+		if (pontos[y] - pontos[x]).cross(pontos[z] - pontos[x]).dot(fora) > 0.0:
+			indices.append_array([x, z, y])
+		else:
+			indices.append_array([x, y, z])
+	for eixo in 3:
+		var u := 1 << ((eixo + 1) % 3)
+		var v := 1 << ((eixo + 2) % 3)
+		for lado in [0, 1 << eixo]: # as seis faces
+			tri.call(lado * 3 + eixo, (lado + u) * 3 + eixo, (lado + u + v) * 3 + eixo)
+			tri.call(lado * 3 + eixo, (lado + u + v) * 3 + eixo, (lado + v) * 3 + eixo)
+		for c in [0, u, v, u + v]: # as doze arestas, ao longo deste eixo
+			var e: int = c + (1 << eixo)
+			var f := (eixo + 1) % 3
+			var g := (eixo + 2) % 3
+			tri.call(c * 3 + f, e * 3 + f, e * 3 + g)
+			tri.call(c * 3 + f, e * 3 + g, c * 3 + g)
+	for c in 8:
+		tri.call(c * 3, c * 3 + 1, c * 3 + 2)
+	var dados := []
+	dados.resize(Mesh.ARRAY_MAX)
+	dados[Mesh.ARRAY_VERTEX] = pontos
+	dados[Mesh.ARRAY_NORMAL] = normais
+	dados[Mesh.ARRAY_INDEX] = indices
+	var malha := ArrayMesh.new()
+	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dados)
+	return malha
 
 
 static func _cil(pai: Node3D, raio: float, altura: float, posicao: Vector3, cor: Color, topo: float = -1.0) -> MeshInstance3D:
@@ -309,7 +260,7 @@ static func _cil(pai: Node3D, raio: float, altura: float, posicao: Vector3, cor:
 	malha.bottom_radius = raio
 	malha.top_radius = raio if topo < 0.0 else topo
 	malha.height = altura
-	malha.radial_segments = 10
+	malha.radial_segments = 14
 	malha.rings = 0
 	return _peca(pai, malha, posicao, cor)
 

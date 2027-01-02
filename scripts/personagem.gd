@@ -1,138 +1,160 @@
 extends Node3D
-# O Riscador: explorador de capuz, óculos, cachecol e gizes no cinto.
-# Feito só com formas simples. Pés em y = 0, olhos em y = 1.5, olhando para -Z.
+# O Perdido: alguém comum de casaco anos 90, mochila, filmadora no peito e pó de giz nas mãos.
+# Um esqueleto dobra a malha de personagem_forma.gd. Pés em y = 0, olhos em y = 1.5, olhando para -Z.
 
-const CAPA := Color(0.09, 0.36, 0.38)
-const CAPA_ESCURA := Color(0.05, 0.22, 0.25)
-const CACHECOL := Color(0.75, 0.16, 0.1)
-const PELE := Color(0.82, 0.58, 0.42)
-const COURO := Color(0.28, 0.16, 0.08)
-const CALCA := Color(0.14, 0.13, 0.15)
-const GIZ := Color(0.95, 0.94, 0.88)
+const Forma := preload("res://scripts/personagem_forma.gd")
+
+# Osso: [pai, junta em repouso]. Os da direita espelham os da esquerda
+const OSSOS := [
+	[-1, Vector3(0, 0.9, 0)], [0, Vector3(0, 0.98, 0)], [1, Vector3(0, 1.39, 0.015)],
+	[1, Vector3(-0.172, 1.318, 0.01)], [3, Vector3(-0.223, 1.062, 0.008)], [4, Vector3(-0.253, 0.83, -0.016)],
+	[5, Vector3(-0.258, 0.716, -0.019)], [6, Vector3(-0.263, 0.686, -0.019)],
+	[1, Vector3(0.172, 1.318, 0.01)], [8, Vector3(0.223, 1.062, 0.008)], [9, Vector3(0.253, 0.83, -0.016)],
+	[10, Vector3(0.258, 0.716, -0.019)], [11, Vector3(0.263, 0.686, -0.019)],
+	[0, Vector3(-0.08, 0.86, 0)], [13, Vector3(-0.09, 0.47, 0)], [14, Vector3(-0.097, 0.08, 0.02)],
+	[0, Vector3(0.08, 0.86, 0)], [16, Vector3(0.09, 0.47, 0)], [17, Vector3(0.097, 0.08, 0.02)],
+]
+const COXA := 0.39
+const CANELA := 0.39
 
 var primeira_pessoa: bool = false # sem cabeça, para não tapar a câmera
-var bracos: Array[Node3D] = []
-var pernas: Array[Node3D] = []
 var item: MeshInstance3D
-var materiais: Dictionary = {}
+var esqueleto: Skeleton3D
+var agachar: float = 0.0 # 0 em pé, 1 agachado
+var olhar: float = 0.0 # inclinação da câmera: para baixo é negativo
+var tempo: float = 0.0
+var fase_antes: float = 0.0
+var rumo: float = 0.0 # giro do quadril para o lado em que anda
+var sentido: float = 1.0 # -1 andando de costas
+var corrida: float = 0.0
+var pegada: float = 0.0 # 0 braço solto, 1 item erguido
 
 
 func _ready() -> void:
-	for lado in [-1.0, 1.0]:
-		var perna := _junta(Vector3(0.13 * lado, 0.72, 0))
-		_capsula(perna, 0.1, 0.6, Vector3(0, -0.3, 0), CALCA)
-		_caixa(perna, Vector3(0.19, 0.17, 0.3), Vector3(0, -0.63, -0.05), COURO)
-		pernas.append(perna)
-
-		var braco := _junta(Vector3(0.33 * lado, 1.2, 0))
-		braco.rotation.z = 0.1 * lado
-		_capsula(braco, 0.085, 0.5, Vector3(0, -0.22, 0), CAPA)
-		_cilindro(braco, 0.095, 0.095, 0.08, Vector3(0, -0.42, 0), CAPA_ESCURA)
-		_bola(braco, 0.085, Vector3(0, -0.52, 0), COURO) # luva
-		bracos.append(braco)
-
-	# Capa mais larga embaixo, cinto e gizes
-	_cilindro(self, 0.22, 0.34, 0.68, Vector3(0, 0.96, 0), CAPA)
-	_cilindro(self, 0.29, 0.3, 0.07, Vector3(0, 0.86, 0), COURO)
-	for i in 3:
-		var toco := _cilindro(self, 0.022, 0.022, 0.15, Vector3(-0.1 + i * 0.07, 0.88, -0.3), GIZ)
-		toco.rotation.z = -0.25
-	_caixa(self, Vector3(0.34, 0.44, 0.2), Vector3(0, 1.04, 0.32), COURO) # mochila
-	var rolo := _cilindro(self, 0.09, 0.09, 0.42, Vector3(0, 1.31, 0.32), CAPA_ESCURA)
-	rolo.rotation.z = PI / 2.0
-
+	Forma.preparar()
+	esqueleto = Skeleton3D.new()
+	for i in OSSOS.size():
+		var pai: int = OSSOS[i][0]
+		esqueleto.add_bone(str(i))
+		esqueleto.set_bone_parent(i, pai)
+		var junta: Vector3 = OSSOS[i][1] - (OSSOS[pai][1] if pai >= 0 else Vector3.ZERO)
+		esqueleto.set_bone_rest(i, Transform3D(Basis.IDENTITY, junta))
+	esqueleto.reset_bone_poses()
+	add_child(esqueleto)
+	_vestir(Forma.corpo)
 	if not primeira_pessoa:
-		_criar_cabeca()
-
+		_vestir(Forma.cabeca)
 	item = MeshInstance3D.new()
-	item.position = Vector3(0, -0.64, -0.02)
-	item.scale = Vector3.ONE * 0.65
-	bracos[1].add_child(item)
+	if primeira_pessoa: # sem cabeça, a sombra ficaria estranha
+		item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(item)
+	animar(0.0, 0.0, false, 0.0)
 
 
-func _criar_cabeca() -> void:
-	_cilindro(self, 0.17, 0.21, 0.13, Vector3(0, 1.31, 0), CACHECOL)
-	var ponta := _caixa(self, Vector3(0.11, 0.38, 0.05), Vector3(0.13, 1.13, -0.27), CACHECOL)
-	ponta.rotation = Vector3(0.2, 0, 0.12)
-	_bola(self, 0.2, Vector3(0, 1.5, -0.01), PELE)
-	_bola(self, 0.245, Vector3(0, 1.54, 0.06), CAPA) # capuz
-	var bico := _cilindro(self, 0.0, 0.13, 0.24, Vector3(0, 1.64, 0.24), CAPA)
-	bico.rotation.x = 2.1
-	for lado in [-1.0, 1.0]:
-		var aro := _cilindro(self, 0.068, 0.068, 0.05, Vector3(0.078 * lado, 1.53, -0.2), COURO)
-		aro.rotation.x = PI / 2.0
-		var lente := _cilindro(self, 0.048, 0.048, 0.06, Vector3(0.078 * lado, 1.53, -0.205), Color(1.0, 0.75, 0.2))
-		lente.rotation.x = PI / 2.0
-		var brilho := lente.mesh.material as StandardMaterial3D
-		brilho.emission_enabled = true
-		brilho.emission = brilho.albedo_color
-		brilho.emission_energy_multiplier = 0.4
-
-
-# Balanço das pernas e braço estendido quando segura algo
-func animar(fase: float, forca: float, segurando: bool, delta: float) -> void:
-	var passo := sin(fase) * 0.6 * forca
-	pernas[0].rotation.x = passo
-	pernas[1].rotation.x = -passo
-	bracos[0].rotation.x = -passo * 0.6
-	var alvo := 1.45 if segurando else passo * 0.6
-	bracos[1].rotation.x = lerpf(bracos[1].rotation.x, alvo, 1.0 - exp(-10.0 * delta))
-	# Em primeira pessoa o braço avança, para a mão entrar na visão
-	if primeira_pessoa:
-		var frente := -0.55 if segurando else 0.0
-		bracos[1].position.z = lerpf(bracos[1].position.z, frente, 1.0 - exp(-10.0 * delta))
-
-
-func _junta(posicao: Vector3) -> Node3D:
-	var no := Node3D.new()
-	no.position = posicao
-	add_child(no)
-	return no
-
-
-func _peca(pai: Node, malha: PrimitiveMesh, posicao: Vector3, cor: Color) -> MeshInstance3D:
-	if not materiais.has(cor):
-		var material := StandardMaterial3D.new()
-		material.albedo_color = cor
-		material.roughness = 0.85
-		materiais[cor] = material
-	malha.material = materiais[cor]
+func _vestir(malha: ArrayMesh) -> void:
 	var visual := MeshInstance3D.new()
 	visual.mesh = malha
-	visual.position = posicao
-	pai.add_child(visual)
-	return visual
+	# O braço erguido sai da caixa de repouso
+	visual.custom_aabb = AABB(Vector3(-0.7, -0.1, -1.0), Vector3(1.4, 1.9, 1.6))
+	if primeira_pessoa:
+		visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	esqueleto.add_child(visual)
+	visual.skeleton = visual.get_path_to(esqueleto)
 
 
-func _caixa(pai: Node, tamanho: Vector3, posicao: Vector3, cor: Color) -> MeshInstance3D:
-	var malha := BoxMesh.new()
-	malha.size = tamanho
-	return _peca(pai, malha, posicao, cor)
+# Direção do passo: x para a direita, y para a frente. As pernas viram e o tronco fica
+func apontar(passo: Vector2, delta: float) -> void:
+	var alvo := 0.0
+	if passo != Vector2.ZERO:
+		sentido = -1.0 if passo.y < -0.1 * passo.length() else 1.0
+		alvo = clampf(atan2(-passo.x * sentido, absf(passo.y)), -1.2, 1.2)
+	rumo = lerpf(rumo, alvo, 1.0 - exp(-9.0 * delta))
 
 
-func _bola(pai: Node, raio: float, posicao: Vector3, cor: Color) -> MeshInstance3D:
-	var malha := SphereMesh.new()
-	malha.radius = raio
-	malha.height = raio * 2.0
-	malha.radial_segments = 12
-	malha.rings = 6
-	return _peca(pai, malha, posicao, cor)
+# Passada com joelhos e cotovelos, respiração e o braço direito erguido quando segura algo
+func animar(fase: float, forca: float, segurando: bool, delta: float) -> void:
+	tempo += delta
+	var suave := 1.0 - exp(-10.0 * delta)
+	if delta > 0.0:
+		var ritmo := (fase - fase_antes) / delta
+		corrida = lerpf(corrida, smoothstep(8.5, 12.0, ritmo) * forca, suave)
+	fase_antes = fase
+	pegada = lerpf(pegada, 1.0 if segurando else 0.0, suave)
+	var balanco := sin(fase) * forca
+	var folego := sin(tempo * 1.7)
+
+	# Quadril desce no meio do passo e quando agacha
+	var altura := 0.9 - 0.003 - 0.02 * absf(balanco) - 0.05 * corrida - 0.52 * agachar
+	esqueleto.set_bone_pose_position(0, Vector3(0.008 * sin(tempo * 0.6) * (1.0 - forca), altura, 0.1 * agachar))
+	_girar(0, Vector3(0, rumo - balanco * 0.12, 0))
+	var curva := 0.03 + 0.05 * forca + 0.1 * corrida + 0.12 * agachar
+	# O tronco desfaz o giro do quadril
+	esqueleto.set_bone_pose_rotation(1, Quaternion(Vector3.UP, -rumo * 0.9)
+			* Quaternion.from_euler(Vector3(-curva + folego * 0.008, balanco * 0.2, 0)))
+	esqueleto.set_bone_pose_scale(1, Vector3(1.0 + 0.004 * folego, 1.0, 1.0 + 0.012 * folego))
+	_girar(2, Vector3(curva * 0.8, -balanco * 0.08 + 0.1 * sin(tempo * 0.45) * (1.0 - forca), 0.02 * sin(tempo * 0.7)))
+
+	for i in 2:
+		_passo(13 + i * 3, fase * sentido + PI * i, forca, altura, -1.0 if i == 0 else 1.0)
+	_braco(-1.0, -balanco, forca, 0.0)
+	_braco(1.0, balanco, forca, pegada)
+	_segurar()
 
 
-func _capsula(pai: Node, raio: float, altura: float, posicao: Vector3, cor: Color) -> MeshInstance3D:
-	var malha := CapsuleMesh.new()
-	malha.radius = raio
-	malha.height = altura
-	malha.radial_segments = 10
-	malha.rings = 3
-	return _peca(pai, malha, posicao, cor)
+# O pé faz o caminho e o joelho se ajeita (triângulo coxa, canela, tornozelo)
+func _passo(osso: int, fase: float, forca: float, altura: float, lado: float) -> void:
+	var s := sin(fase)
+	var no_ar := maxf(0.0, cos(fase))
+	var passada := 0.24 + 0.14 * corrida
+	var frente := s * passada * forca - 0.02 * lado * (1.0 - forca)
+	frente += agachar * (0.12 - 0.08 * lado)
+	var ponta := -0.55 * maxf(0.0, -s) * forca + 0.22 * maxf(0.0, s) * no_ar * forca
+	var pe_y := 0.08 + (0.07 + 0.1 * corrida) * no_ar * forca + 0.05 * maxf(0.0, -s) * forca
+	var alvo := Vector2(frente - 0.02 + 0.1 * agachar, altura - 0.04 - pe_y) # à frente, abaixo do quadril
+	var d := clampf(alvo.length(), 0.2, COXA + CANELA - 0.002)
+	var coxa := atan2(alvo.x, alvo.y) + acos((COXA * COXA + d * d - CANELA * CANELA) / (2.0 * COXA * d))
+	var joelho := acos((COXA * COXA + CANELA * CANELA - d * d) / (2.0 * COXA * CANELA)) - PI
+	var abre := lado * (0.03 + 0.1 * agachar)
+	_girar(osso, Vector3(coxa, 0, abre))
+	_girar(osso + 1, Vector3(joelho, 0, 0))
+	_girar(osso + 2, Vector3(ponta - coxa - joelho, -lado * 0.12, -abre))
 
 
-func _cilindro(pai: Node, topo: float, base: float, altura: float, posicao: Vector3, cor: Color) -> MeshInstance3D:
-	var malha := CylinderMesh.new()
-	malha.top_radius = topo
-	malha.bottom_radius = base
-	malha.height = altura
-	malha.radial_segments = 10
-	malha.rings = 0
-	return _peca(pai, malha, posicao, cor)
+func _braco(lado: float, onda: float, forca: float, ergue: float) -> void:
+	var osso := 3 if lado < 0.0 else 8
+	var desce := smoothstep(-0.3, -1.1, olhar)
+	var ombro := Vector3(onda * (0.4 + 0.35 * corrida) + 0.02 + 0.35 * agachar, 0, lado * 0.02)
+	var dobra := 0.16 + 0.25 * forca + 0.95 * corrida + 0.2 * maxf(0.0, onda) + 0.5 * agachar
+	if ergue > 0.001:
+		var alvo := Vector2(0.3, 1.55) # ombro e cotovelo
+		if primeira_pessoa: # olhando para baixo o braço desce, para a mão não sair da tela
+			alvo = Vector2(1.0, 0.95).lerp(Vector2(0.45, 1.05), desce)
+		ombro = ombro.lerp(Vector3(alvo.x, 0.0, 0.05), ergue)
+		dobra = lerpf(dobra, alvo.y, ergue)
+	# Em primeira pessoa o ombro avança, para a mão entrar na visão
+	var junta: Vector3 = OSSOS[osso][1] - OSSOS[1][1]
+	if primeira_pessoa:
+		junta += Vector3(0.02, lerpf(0.06, -0.04, desce) - 0.13 * agachar * desce, -0.2 + 0.05 * desce) * ergue
+	esqueleto.set_bone_pose_position(osso, junta)
+	_girar(osso, ombro)
+	_girar(osso + 1, Vector3(dobra, 0, 0))
+	_girar(osso + 2, Vector3(0.05, 0, 0).lerp(Vector3(-0.15, 0.0, 0.0), ergue))
+	var fecha := lerpf(0.22 + 0.85 * corrida, 0.95, ergue)
+	_girar(osso + 3, Vector3(0, 0, -lado * fecha))
+	_girar(osso + 4, Vector3(0, 0, -lado * fecha * 1.3))
+
+
+# O item fica atravessado no punho fechado
+func _segurar() -> void:
+	if item.mesh == null:
+		return
+	var giz := item.mesh.get_aabb().size.x < 0.45
+	var tamanho := 0.3 if giz else 0.42
+	item.transform = esqueleto.get_bone_global_pose(10) * Transform3D(
+		Basis.from_euler(Vector3(0.25, PI / 2.0, 0)).scaled(Vector3.ONE * tamanho),
+		Vector3(-0.04, -0.1, -0.035 if giz else -0.02)
+	)
+
+
+func _girar(osso: int, angulos: Vector3) -> void:
+	esqueleto.set_bone_pose_rotation(osso, Quaternion.from_euler(angulos))
