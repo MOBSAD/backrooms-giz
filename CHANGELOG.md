@@ -1,5 +1,13 @@
 # Mudanças
 
+## Não lançado
+
+- Celular: novo layout dos controles, com joystick fixo
+- Celular: editor para mover e redimensionar o HUD e mudar a opacidade dos botões
+- Celular: dá para correr e girar a câmera com o mesmo dedo
+- Celular: botões mostram quando estão apertados, ligados, sem fôlego ou sem efeito
+- Correção: o joystick podia travar ao sair do app
+
 ## 0.21.1
 
 - Microfone vira uma barra em pé no canto inferior esquerdo, sem texto

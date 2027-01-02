@@ -3,6 +3,7 @@ extends Node
 # Só mede o volume na hora: nada é gravado, salvo ou enviado.
 
 const BARRAMENTO := "Microfone"
+const Hud := preload("res://scripts/hud.gd")
 const TEMPO_MINIMO := 0.25 # estalos e toques na tela não contam
 const HISTERESE := 0.05 # para não ficar piscando no limite
 const AMOSTRAS := 60 # 6 segundos de ruído de fundo
@@ -121,6 +122,9 @@ func mostrar_estado() -> void:
 	# Canto inferior esquerdo, fora do recorte da câmera
 	var tela := get_viewport().get_visible_rect().size
 	var margem := Config.margens()
+	if DisplayServer.is_touchscreen_available(): # no celular o lugar é editável
+		Hud.aplicar(painel, "Microfone", tela, margem)
+		return
 	painel.position = Vector2(
 		maxf(margem.position.x, 16.0),
 		tela.y - painel.size.y - maxf(margem.size.y, 16.0))

@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const Hud := preload("res://scripts/hud.gd")
+
 var sensi_base: float
 var fundo: ColorRect
 var botao_toque: Label
@@ -137,12 +139,14 @@ func ir_ao_menu() -> void:
 
 
 func area_pausa() -> Rect2:
-	var largura_tela := get_viewport().get_visible_rect().size.x
-	# Topo central: longe das bordas arredondadas e da câmera
-	return Rect2(largura_tela / 2.0 - 60, 10, 120, 100)
+	var margem: Rect2 = controles.margem if controles else Rect2()
+	return Hud.retangulo("Pausa", Config.hud, get_viewport().get_visible_rect().size, margem)
+
 
 func _process(_delta: float) -> void:
-	botao_toque.position = area_pausa().position + Vector2(45, 15)
+	var fator := Hud.escala("Pausa", Config.hud)
+	botao_toque.scale = Vector2.ONE * fator
+	botao_toque.position = area_pausa().position + Vector2(45, 15) * fator
 
 func _input(event: InputEvent) -> void:
 	var tocou_pausa: bool = (

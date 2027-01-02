@@ -1,42 +1,44 @@
 extends Control
 
-@export var raio_joystick: float = 100.0
-@export var raio_botao: float = 60.0
 @export var sensibilidade_toque: float = 2.0
+
+const Hud := preload("res://scripts/hud.gd")
+const FOLGA_JOYSTICK := 1.25
+const FOLGA_TOQUE := 12.0 # o toque vale um pouco além do círculo
+const ARRASTO_MINIMO := 14.0 # antes disso, o dedo no botão não gira a câmera
 
 var dedo_mover: int = -1
 var dedo_olhar: int = -1
-var origem: Vector2
-var alavanca: Vector2
+var alavanca: Vector2 # de -1 a 1 em cada eixo
 var botoes: Dictionary = {} # dedo -> nome do botão
+var arrastos: Dictionary = {} # dedo no botão -> quanto já se moveu
+var margem := Rect2()
+var espera_margem: float = 0.0
+var estado: Array = [] # o que está desenhado agora
 
 @onready var player: CharacterBody3D = $"../Player"
+@onready var itens: Control = $"../HUD/Itens"
 
 func _ready() -> void:
 	# No PC o nó fica desligado
 	if not DisplayServer.is_touchscreen_available():
 		hide()
 		set_process_input(false)
+		set_process(false)
 		return
 
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Sem isso, todo toque contaria como clique e gastaria giz
 	Input.emulate_mouse_from_touch = false
+	margem = Config.margens()
 
 
+# nome -> retângulo de cada botão disponível agora
 func posicoes() -> Dictionary:
-	var t := get_viewport_rect().size
-	# Grade lateral: duas colunas com espaço para toques simultâneos.
-	var lista := {
-		"Riscar": t - Vector2(105, 105),
-		"Correr": t - Vector2(255, 105),
-		"Agachar": t - Vector2(105, 255),
-		"Girar": t - Vector2(255, 255),
-		"Usar": t - Vector2(105, 405),
-		"Arrastar": t - Vector2(255, 405),
-		"Jogar": t - Vector2(105, 555),
-	}
+	var lista := {}
+	for nome in Hud.BOTOES:
+		lista[nome] = retangulo(nome)
 
 	# "Usar" só aparece quando há algo para interagir
 	var main := get_parent()
@@ -50,23 +52,25 @@ func posicoes() -> Dictionary:
 	return lista
 
 
-var tinha_alvo: bool = false
-var podia_jogar: bool = false
-var podia_arrastar: bool = false
-
-
-# Só redesenha quando "Usar" ou "Jogar" precisam aparecer ou sumir
-func _process(_delta: float) -> void:
-	var main := get_parent()
-	var tem_alvo: bool = main.interacao != null and main.interacao.alvo != null
-	var pode: bool = main.arremesso != null and main.arremesso.pode_jogar()
-	var arrastar := main.get_node_or_null("Arrastar")
-	var movel: bool = arrastar != null and arrastar.pode()
-	if tem_alvo != tinha_alvo or pode != podia_jogar or movel != podia_arrastar:
-		podia_arrastar = movel
-		tinha_alvo = tem_alvo
-		podia_jogar = pode
+# Só redesenha quando algum botão aparece, some ou muda de aparência
+func _process(delta: float) -> void:
+	# Girar o aparelho troca o lado do recorte sem mudar o tamanho da tela
+	espera_margem -= delta
+	if espera_margem <= 0.0:
+		espera_margem = 1.0
+		margem = Config.margens()
+	var novo := [posicoes(), player.agachado, player.arrastando, player.exausto, pode_riscar(),
+		retangulo("Joystick"), Config.hud, Config.hud_opacidade, itens.size]
+	if novo != estado:
+		estado = novo
+		var tela := get_viewport_rect().size
+		Hud.aplicar(itens, "Itens", tela, margem)
+		Hud.aplicar(player.barra_folego, "Fôlego", tela, margem)
 		queue_redraw()
+
+
+func pode_riscar() -> bool:
+	return player.get_node("Camera3D/RayCast3D").pode_riscar()
 
 
 func _input(event: InputEvent) -> void:
@@ -81,20 +85,45 @@ func _input(event: InputEvent) -> void:
 			mover(event.position)
 		elif event.index == dedo_olhar:
 			player.girar_visao(event.relative * sensibilidade_toque)
+		elif botoes.has(event.index):
+			arrastar_botao(event.index, event.relative)
+
+
+# Permite olhar em volta sem soltar o Correr.
+# "Usar" fica de fora, para a mira não sair do objeto enquanto segura.
+func arrastar_botao(dedo: int, movimento: Vector2) -> void:
+	if botoes[dedo] == "Usar":
+		return
+	arrastos[dedo] = arrastos.get(dedo, 0.0) + movimento.length()
+	if arrastos[dedo] > ARRASTO_MINIMO:
+		player.girar_visao(movimento * sensibilidade_toque)
+
+
+func retangulo(nome: String) -> Rect2:
+	return Hud.retangulo(nome, Config.hud, get_viewport_rect().size, margem)
 
 
 func tocar(dedo: int, ponto: Vector2) -> void:
+	# As folgas podem se cruzar: vale o botão mais próximo
 	var lista := posicoes()
-	for nome in lista:
-		if ponto.distance_to(lista[nome]) <= raio_botao:
-			botoes[dedo] = nome
-			apertar(nome)
-			return
+	var achado := ""
+	var menor := FOLGA_TOQUE
+	for nome: String in lista:
+		var fora: float = ponto.distance_to(lista[nome].get_center()) - lista[nome].size.x / 2.0
+		if fora <= menor:
+			menor = fora
+			achado = nome
+	if achado != "":
+		botoes[dedo] = achado
+		apertar(achado)
+		return
 
-	if ponto.x < get_viewport_rect().size.x / 2.0 and dedo_mover == -1:
-		dedo_mover = dedo
-		origem = ponto
-		alavanca = ponto
+	var base := retangulo("Joystick")
+	if ponto.distance_to(base.get_center()) <= base.size.x / 2.0 * FOLGA_JOYSTICK:
+		# Um segundo dedo no joystick é ignorado, em vez de girar a câmera
+		if dedo_mover == -1:
+			dedo_mover = dedo
+			mover(ponto)
 	elif dedo_olhar == -1:
 		dedo_olhar = dedo
 
@@ -119,23 +148,29 @@ func apertar(nome: String) -> void:
 
 
 func soltar(dedo: int) -> void:
-	if botoes.get(dedo) == "Correr":
-		Input.action_release("correr")
-	elif botoes.get(dedo) == "Usar":
-		Input.action_release("interagir")
+	var nome: String = botoes.get(dedo, "")
 	botoes.erase(dedo)
+	arrastos.erase(dedo)
+	# Com dois dedos no mesmo botão, só o último solta a ação
+	if not nome in botoes.values():
+		if nome == "Correr":
+			Input.action_release("correr")
+		elif nome == "Usar":
+			Input.action_release("interagir")
 
 	if dedo == dedo_mover:
 		dedo_mover = -1
+		alavanca = Vector2.ZERO
 		definir_direcao(Vector2.ZERO)
 	elif dedo == dedo_olhar:
 		dedo_olhar = -1
 
 
 func mover(ponto: Vector2) -> void:
-	var v := (ponto - origem).limit_length(raio_joystick)
-	alavanca = origem + v
-	definir_direcao(v / raio_joystick)
+	var base := retangulo("Joystick")
+	var raio := base.size.x / 2.0
+	alavanca = (ponto - base.get_center()).limit_length(raio) / raio
+	definir_direcao(alavanca)
 	queue_redraw()
 
 
@@ -153,15 +188,48 @@ func definir_direcao(v: Vector2) -> void:
 
 func _draw() -> void:
 	var fonte := get_theme_default_font()
+	var opacidade: float = Config.hud_opacidade
 	var lista := posicoes()
-	for nome in lista:
-		draw_circle(lista[nome], raio_botao, Color(1, 1, 1, 0.2))
-		draw_string(fonte, lista[nome] + Vector2(-raio_botao, 8), nome,
-			HORIZONTAL_ALIGNMENT_CENTER, raio_botao * 2, 22)
+	for nome: String in lista:
+		var r: Rect2 = lista[nome]
+		var cor := cor_botao(nome)
+		var letra := Color(1, 1, 1, minf((0.4 if cor.a < 0.2 else 1.0) * opacidade, 1.0))
+		cor.a = minf(cor.a * opacidade, 1.0)
+		var fonte_tamanho := roundi(22 * Hud.escala(nome, Config.hud))
+		draw_circle(r.get_center(), r.size.x / 2.0, cor)
+		draw_string(fonte, Vector2(r.position.x, r.get_center().y + fonte_tamanho * 0.36), nome,
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fonte_tamanho, letra)
 
-	if dedo_mover != -1:
-		draw_circle(origem, raio_joystick, Color(1, 1, 1, 0.12))
-		draw_circle(alavanca, 40, Color(1, 1, 1, 0.35))
+	var base := retangulo("Joystick")
+	var raio := base.size.x / 2.0
+	draw_circle(base.get_center(), raio, Color(1, 1, 1, 0.12 * opacidade))
+	draw_circle(base.get_center() + alavanca * raio, raio * 0.4, Color(1, 1, 1, 0.3 * opacidade))
+
+
+# Claro: apertado. Amarelo: ligado. Vermelho: sem fôlego. Apagado: sem efeito agora.
+func cor_botao(nome: String) -> Color:
+	if nome == "Correr" and player.exausto:
+		return Color(1, 0.25, 0.2, 0.35)
+	if (nome == "Agachar" and player.agachado) or (nome == "Arrastar" and player.arrastando):
+		return Color(1, 0.85, 0.3, 0.4)
+	if nome in ["Riscar", "Girar"] and not pode_riscar():
+		return Color(1, 1, 1, 0.08)
+	return Color(1, 1, 1, 0.45 if nome in botoes.values() else 0.2)
+
+
+# Ao sair do app o "soltar" do dedo pode não chegar, e o joystick travaria
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and is_processing_input():
+			soltar_tudo()
+
+
+func soltar_tudo() -> void:
+	for dedo in botoes.keys():
+		soltar(dedo)
+	soltar(dedo_mover)
+	soltar(dedo_olhar)
+	queue_redraw()
 
 
 # Não deixa ações presas quando a fase recarrega

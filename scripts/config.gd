@@ -15,6 +15,8 @@ var modo_leve: bool = false # renderizador Compatibility, só no PC
 var usar_microfone: bool = true # a criatura ouve você
 var sensibilidade_microfone: float = 0.5
 var limiar_microfone: float = -1.0 # negativo: ajuste automático
+var hud: Dictionary = {} # peças movidas no editor: nome -> centro e escala
+var hud_opacidade: float = 1.0
 var microfone: Node
 var contador: Label
 
@@ -27,6 +29,8 @@ func _ready() -> void:
 	var carregou_config := config.load(ARQUIVO) == OK
 	if carregou_config:
 		sensibilidade = config.get_value("controles", "sensibilidade", sensibilidade)
+		hud = config.get_value("controles", "hud", hud)
+		hud_opacidade = config.get_value("controles", "hud_opacidade", hud_opacidade)
 		limite_fps = config.get_value("video", "limite_fps", limite_fps)
 		mostrar_fps = config.get_value("video", "mostrar_fps", mostrar_fps)
 		vsync = config.get_value("video", "vsync", vsync)
@@ -107,6 +111,8 @@ func margens() -> Rect2:
 func salvar() -> void:
 	var config := ConfigFile.new()
 	config.set_value("controles", "sensibilidade", sensibilidade)
+	config.set_value("controles", "hud", hud)
+	config.set_value("controles", "hud_opacidade", hud_opacidade)
 	config.set_value("video", "versao", VERSAO_CONFIG)
 	config.set_value("video", "limite_fps", limite_fps)
 	config.set_value("video", "mostrar_fps", mostrar_fps)
@@ -153,6 +159,14 @@ func criar_opcoes(pai: Node, ao_mudar_sensi: Callable = Callable()) -> void:
 		if ao_mudar_sensi.is_valid():
 			ao_mudar_sensi.call()
 		salvar())
+
+	if DisplayServer.is_touchscreen_available():
+		var botao_hud := Button.new()
+		botao_hud.text = "Editar controles na tela"
+		botao_hud.custom_minimum_size = Vector2(320, 48)
+		botao_hud.pressed.connect(func():
+			add_child(load("res://scripts/hud_editor.gd").new()))
+		jogo.add_child(botao_hud)
 
 	var texto_volume := _texto(audio, "Volume: %d%%" % roundi(volume * 100.0))
 	_barra(audio, 0.0, 1.0, 0.05, volume, func(valor: float):

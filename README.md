@@ -61,7 +61,7 @@ Em **Configurações → Áudio → Microfone e calibração**, é possível:
 - voltar ao ajuste automático;
 - alterar a sensibilidade.
 
-A barra vertical no canto inferior esquerdo mostra o nível do microfone. Ela fica
+A barra vertical no lado esquerdo mostra o nível do microfone. Ela fica
 vermelha quando o som está alto o suficiente para ser detectado. Use fone de
 ouvido para evitar que sons do próprio jogo sejam enviados ao microfone.
 
@@ -72,8 +72,8 @@ microfone é solicitada ao abrir o jogo.
 
 | Ação | PC | Android |
 | --- | --- | --- |
-| Andar | `W` `A` `S` `D` | Joystick no lado esquerdo |
-| Olhar | Mouse | Arrastar no lado direito |
+| Andar | `W` `A` `S` `D` | Joystick |
+| Olhar | Mouse | Arrastar fora do joystick |
 | Correr | `Shift` | Botão **Correr** |
 | Agachar | `C` | Botão **Agachar** |
 | Interagir / segurar | `F` ou clique esquerdo | Botão **Usar** |
@@ -94,7 +94,8 @@ As opções são separadas em categorias:
 
 - **Gráficos:** limite de FPS, resolução 3D, FPS visível, VSync e modo leve no PC;
 - **Áudio:** volume geral e configuração do microfone;
-- **Jogabilidade:** sensibilidade do mouse e do toque.
+- **Jogabilidade:** sensibilidade do mouse e do toque. No celular, **Editar controles
+  na tela** permite mover e redimensionar cada peça do HUD.
 
 A sensibilidade varia de `0.2` a `3.0`, o volume de `0%` a `100%`, o limite de FPS
 até `120` e a resolução 3D de `50%` a `100%`. O valor `0` no limite de FPS mantém
