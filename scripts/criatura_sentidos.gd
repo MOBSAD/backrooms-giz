@@ -39,7 +39,8 @@ func _init(criatura: Node3D, cena: Node3D) -> void:
 func barulho() -> float:
 	var real := player.get_real_velocity()
 	var rapidez := Vector2(real.x, real.z).length()
-	var alcance := OUVE_PARADO
+	# Quieto no armário, nem de perto ela ouve
+	var alcance := 0.0 if player.esconderijo else OUVE_PARADO
 	if player.correndo and rapidez > 0.5:
 		alcance = OUVE_CORRIDA * (1.2 if Memoria.corredor() else 1.0)
 	elif player.exausto:
@@ -95,6 +96,8 @@ func passos_ate(alvo: Vector2i, maximo: int) -> int:
 
 
 func ve_jogador(cacando: bool, emboscada: bool) -> bool:
+	if player.esconderijo:
+		return false
 	var olho := eu.global_position + Vector3(0, 1.7, 0)
 	var alvo := player.global_position + Vector3(0, -0.2 if player.agachado else 0.4, 0)
 	var alcance := VISAO_CACANDO if cacando else VISAO

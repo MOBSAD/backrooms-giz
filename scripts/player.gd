@@ -31,6 +31,12 @@ const MALHAS := [null, preload("res://modelos/fusivel.res"), preload("res://mode
 var corpo: Node3D
 # Furtividade
 const VELOCIDADE_AGACHADO := 2.0
+# Dentro do armário só dá para olhar pela fresta
+const AR_NO_ARMARIO := 20.0 # segundos até o fôlego começar a cair
+const FALTA_DE_AR := 6.0 # fôlego perdido por segundo depois disso
+const GIRO_NO_ARMARIO := Vector2(0.6, 0.35)
+var esconderijo: Node3D
+var tempo_escondido: float = 0.0
 var agachado: bool = false
 var arrastando: bool = false
 var agache: float = 0.0 # 0 em pé, 1 agachado (suavizado)
@@ -131,10 +137,17 @@ func _unhandled_input(event: InputEvent) -> void:
 func girar_visao(movimento: Vector2) -> void:
 	var giro := -movimento.x * sensibilidade_mouse
 	rotate_y(giro)
+	var limite_vertical := 1.2
+	if esconderijo:
+		limite_vertical = GIRO_NO_ARMARIO.y
+		var fora := esconderijo.global_rotation.y + PI
+		rotation.y = fora + clampf(
+			angle_difference(fora, rotation.y), -GIRO_NO_ARMARIO.x, GIRO_NO_ARMARIO.x
+		)
 
 	var antes := rotacao_vertical
 	rotacao_vertical = clampf(
-		rotacao_vertical - movimento.y * sensibilidade_mouse, -1.2, 1.2
+		rotacao_vertical - movimento.y * sensibilidade_mouse, -limite_vertical, limite_vertical
 	)
 
 	var limite := deg_to_rad(arrasto_maximo)
@@ -149,7 +162,34 @@ func _process(delta: float) -> void:
 	camera.rotation.y = atraso.x
 
 
+func esconder(armario: Node3D) -> void:
+	esconderijo = armario
+	agachado = false
+	correndo = false
+	velocity = Vector3.ZERO
+	rotacao_vertical = 0.0
+	$CollisionShape3D.set_deferred("disabled", true)
+	corpo.hide()
+
+
+func sair_do_esconderijo() -> void:
+	esconderijo = null
+	$CollisionShape3D.set_deferred("disabled", false)
+	corpo.show()
+
+
 func _physics_process(delta: float) -> void:
+	if esconderijo:
+		tempo_escondido += delta
+		velocity = Vector3.ZERO
+		correndo = false
+		move_and_slide() # zera a velocidade real, que a criatura escuta
+		atualizar_folego(delta, 0.0)
+		atualizar_camera(delta, 0.0, Vector2.ZERO)
+		return
+	# Sair e entrar de novo não renova o ar na hora
+	tempo_escondido = maxf(0.0, tempo_escondido - delta * 2.0)
+
 	if not is_on_floor():
 		velocity.y -= gravidade * delta
 
@@ -186,6 +226,8 @@ func _physics_process(delta: float) -> void:
 
 
 func alternar_agachar() -> void:
+	if esconderijo:
+		return
 	agachado = not agachado
 
 
@@ -211,6 +253,8 @@ func atualizar_folego(delta: float, rapidez: float) -> void:
 	if correndo and rapidez > 0.5:
 		tempo_sem_correr = 0.0
 		folego -= consumo_folego * delta
+	elif esconderijo and tempo_escondido > AR_NO_ARMARIO:
+		folego -= FALTA_DE_AR * delta
 	else:
 		tempo_sem_correr += delta
 		if tempo_sem_correr >= atraso_recuperacao:

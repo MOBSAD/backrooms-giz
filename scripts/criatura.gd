@@ -6,15 +6,17 @@ const Sentidos := preload("res://scripts/criatura_sentidos.gd")
 const Memoria := preload("res://scripts/criatura_memoria.gd")
 const Sons := preload("res://scripts/criatura_sons.gd")
 
-enum Estado { RONDA, DESCONFIADA, CACANDO, PROCURANDO, EMBOSCADA, ESPREITA }
+enum Estado { RONDA, DESCONFIADA, CACANDO, PROCURANDO, EMBOSCADA, ESPREITA, CONFERINDO }
 
 const FASE_MINIMA := 2
 # Na ordem dos estados. O jogador anda a 4 e corre a 7
-const VELOCIDADES := [2.5, 4.0, 5.8, 3.8, 0.0, 2.6]
+const VELOCIDADES := [2.5, 4.0, 5.8, 3.8, 0.0, 2.6, 4.0]
 const VELOCIDADE_MAXIMA := 6.6 # abaixo da sua corrida (7): dá para escapar
 const DISTANCIA_PEGAR := 1.1
 const TEMPO_GRITO := 0.45 # parada antes de disparar: é a sua chance de reagir
 const TEMPO_PARA_VER := 0.35
+const TEMPO_ESCUTA := 3.0 # parada na frente do armário, sem saber se você está lá
+const CHANCE_ABRIR := 0.5
 const OUVE_ARREMESSO := 26.0
 
 var espera_inicial: float = 8.0
@@ -52,6 +54,11 @@ var relogio_espreita: float = 30.0
 var tempo_espreita: float = 0.0
 var fugindo: bool = false # flagrada espreitando
 var relogio_isca: float = 4.0
+
+var armario: Node3D # o que ela foi conferir
+var armario_certo: bool = false # viu você entrar ou ouviu um grito
+var tempo_armario: float = 0.0
+var descanso_armario: float = 0.0 # não confere outro por palpite logo em seguida
 
 var celula_jogador := Vector2i(-1, -1)
 var direcao_jogador := Vector2i.ZERO
@@ -113,6 +120,7 @@ func _physics_process(delta: float) -> void:
 	var antes := global_position
 	sem_pista += delta
 	surda = maxf(0.0, surda - delta)
+	descanso_armario = maxf(0.0, descanso_armario - delta)
 	relogio_sentidos -= delta
 	if relogio_sentidos <= 0.0:
 		relogio_sentidos = 0.2
@@ -121,11 +129,11 @@ func _physics_process(delta: float) -> void:
 
 	var alvo := sentidos.plano(player.global_position)
 	var distancia := global_position.distance_to(alvo)
-	if distancia < DISTANCIA_PEGAR and sentidos.linha_livre(alvo):
+	if player.esconderijo == null and distancia < DISTANCIA_PEGAR and sentidos.linha_livre(alvo):
 		pegar()
 		return
 
-	var sabe_onde: bool = estado == Estado.CACANDO and (vendo or (sem_pista < 0.3 and distancia < main.tamanho_celula))
+	var sabe_onde: bool = player.esconderijo == null and estado == Estado.CACANDO and (vendo or (sem_pista < 0.3 and distancia < main.tamanho_celula))
 	if parada > 0.0:
 		parada -= delta
 		if estado == Estado.CACANDO:
@@ -134,6 +142,8 @@ func _physics_process(delta: float) -> void:
 		esperar(delta)
 	elif estado == Estado.ESPREITA:
 		espreitar(delta, alvo, distancia)
+	elif estado == Estado.CONFERINDO:
+		conferindo(delta)
 	elif sabe_onde and sentidos.caminho_largo(alvo):
 		rota.clear()
 		andar(alvo, delta)
@@ -152,7 +162,8 @@ func _physics_process(delta: float) -> void:
 
 	corpo.animar(
 		global_position.distance_to(antes), delta, estado == Estado.CACANDO,
-		parada > 0.0, estado == Estado.EMBOSCADA
+		parada > 0.0 or (estado == Estado.CONFERINDO and tempo_armario > 0.0),
+		estado == Estado.EMBOSCADA
 	)
 
 
@@ -195,10 +206,13 @@ func sentir(delta: float) -> void:
 		certeza = maxf(0.0, certeza - delta)
 
 	var alcance := sentidos.barulho()
+	if player.esconderijo:
+		escutar_armario(alcance)
+		alcance = 0.0
 	var fraco := alcance < Sentidos.OUVE_OFEGO and alcance > Sentidos.OUVE_PARADO
 	# Na emboscada ela deixa você chegar; distraída, só ouve o que é alto ou colado
 	var ignora := fraco and (surda > 0.0 or estado == Estado.EMBOSCADA)
-	if not ignora and sentidos.distancia_sonora(player.global_position, alcance) <= alcance:
+	if alcance > 0.0 and not ignora and sentidos.distancia_sonora(player.global_position, alcance) <= alcance:
 		if fraco:
 			if estado == Estado.CACANDO:
 				atualizar_pista(player.global_position)
@@ -231,7 +245,7 @@ func ler_marcas() -> void:
 
 # Chamada quando o giz arremessado cai
 func ouvir_impacto(onde: Vector3) -> void:
-	if not ativa or (estado == Estado.CACANDO and vendo):
+	if not ativa or (estado == Estado.CACANDO and vendo) or (estado == Estado.CONFERINDO and armario_certo):
 		return
 	if sentidos.distancia_sonora(onde, OUVE_ARREMESSO) > OUVE_ARREMESSO:
 		return
@@ -248,6 +262,101 @@ func ouvir_impacto(onde: Vector3) -> void:
 	sem_pista = 2.0
 	surda = 4.0
 	parada = 0.4
+
+
+# ---------- armários ----------
+
+# Chamada quando você entra num armário, antes de sumir
+func jogador_escondeu(qual: Node3D) -> void:
+	if ativa and (vendo or sentidos.ve_jogador(estado == Estado.CACANDO, estado == Estado.EMBOSCADA)):
+		vendo = false
+		certeza = 0.0
+		conferir(qual, true)
+
+
+# Você está escondido e fez barulho: voz no microfone ou respiração ofegante
+func escutar_armario(alcance: float) -> void:
+	if alcance <= 0.0 or (surda > 0.0 and alcance < Sentidos.OUVE_OFEGO):
+		return
+	if sentidos.distancia_sonora(player.global_position, alcance) > alcance:
+		return
+	var gritou: bool = alcance >= Config.microfone.OUVE_GRITO
+	if estado != Estado.CONFERINDO or armario != player.esconderijo:
+		conferir(player.esconderijo, gritou)
+	elif gritou or tempo_armario > 0.0: # já está na frente, escutando
+		armario_certo = true
+
+
+func conferir(qual: Node3D, certo: bool) -> void:
+	armario = qual
+	armario_certo = certo
+	tempo_armario = 0.0
+	indo_emboscar = false
+	fugindo = false
+	buscar.clear()
+	rota.clear()
+	pista = qual.frente()
+	sem_pista = 0.0
+	destino = celula_de(pista)
+	if estado != Estado.CONFERINDO:
+		parada = TEMPO_GRITO
+		mudar_estado(Estado.CONFERINDO)
+		falar("grito" if certo else "estalos")
+
+
+func conferindo(delta: float) -> void:
+	var frente: Vector3 = armario.frente()
+	if global_position.distance_to(frente) > 0.1:
+		if celula_de(global_position) == destino and sentidos.linha_livre(frente):
+			rota.clear()
+			andar(frente, delta)
+		else:
+			seguir_rota(delta)
+		return
+
+	# Parada diante da porta. Se fizer barulho agora, ela tem certeza
+	olhar_para(sentidos.plano(armario.global_position))
+	tempo_armario += delta
+	if tempo_armario < (0.5 if armario_certo else TEMPO_ESCUTA):
+		return
+	tempo_armario = 0.0
+	descanso_armario = 12.0
+	if armario_certo or randf() < CHANCE_ABRIR:
+		abrir_armario()
+	else:
+		ir_embora()
+
+
+func abrir_armario() -> void:
+	if player.esconderijo == armario:
+		armario.revelar()
+		pegar()
+		return
+	armario.abrir_vazio()
+	comecar_busca()
+
+
+func ir_embora() -> void:
+	falar("lamento")
+	mudar_estado(Estado.RONDA)
+	sem_pista = 0.0
+	parada = 0.6
+	rota.clear()
+	destino = sortear_celula()
+
+
+# Um armário perto de onde você sumiu, se ela já desconfia deles
+func armario_suspeito() -> Node3D:
+	if descanso_armario > 0.0 or randf() > Memoria.chance_armario():
+		return null
+	var escolhido: Node3D = null
+	var menor: float = main.tamanho_celula * 2.5
+	for opcao in get_tree().get_nodes_in_group("esconderijo"):
+		var distancia: float = sentidos.plano(opcao.global_position).distance_to(sentidos.plano(pista))
+		if distancia < menor:
+			menor = distancia
+			escolhido = opcao
+	return escolhido
 
 
 # ---------- decisões ----------
@@ -332,6 +441,8 @@ func chegar() -> void:
 				parada = 0.3
 		Estado.DESCONFIADA:
 			comecar_busca()
+		Estado.CONFERINDO:
+			rota = [armario.frente()]
 		Estado.PROCURANDO:
 			if buscar.is_empty():
 				voltar_a_rondar()
@@ -362,6 +473,10 @@ func contornar() -> void:
 
 
 func comecar_busca() -> void:
+	var suspeito := armario_suspeito()
+	if suspeito:
+		conferir(suspeito, false)
+		return
 	mudar_estado(Estado.PROCURANDO)
 	buscar = vizinhanca(destino, 3, 6 + int(Memoria.raiva(main.fase) * 5.0))
 	parada = 1.0
@@ -460,6 +575,9 @@ func espreitar(delta: float, alvo: Vector3, distancia: float) -> void:
 	if fugindo:
 		seguir_rota(delta)
 		return
+	if player.esconderijo: # perdeu você de vista
+		voltar_a_rondar()
+		return
 	tempo_espreita -= delta
 	var camera := get_viewport().get_camera_3d()
 	var ate := global_position + Vector3(0, 1.5, 0) - camera.global_position
@@ -507,7 +625,9 @@ func estudar_jogador() -> void:
 
 func anotar_fuga() -> void:
 	var como := "longe"
-	if player.agachado:
+	if player.esconderijo:
+		como = "armario"
+	elif player.agachado:
 		como = "agachado"
 	elif player.correndo or player.exausto:
 		como = "correndo"
@@ -516,8 +636,8 @@ func anotar_fuga() -> void:
 
 func velocidade() -> float:
 	var raiva := Memoria.raiva(main.fase)
-	if estado == Estado.CACANDO:
-		return minf(VELOCIDADE_MAXIMA, VELOCIDADES[estado] + Memoria.fugas["correndo"] * 0.25 + raiva * 0.3)
+	if estado == Estado.CACANDO or (estado == Estado.CONFERINDO and armario_certo):
+		return minf(VELOCIDADE_MAXIMA, VELOCIDADES[Estado.CACANDO] + Memoria.fugas["correndo"] * 0.25 + raiva * 0.3)
 	if estado == Estado.ESPREITA:
 		return 5.5 if fugindo else VELOCIDADES[estado]
 	return VELOCIDADES[estado] * (1.0 + raiva * 0.2)
@@ -591,7 +711,8 @@ func escolher_ronda() -> Vector2i:
 		suspeita[melhor] *= 0.4
 		return melhor
 
-	var pontos := get_tree().get_nodes_in_group("interagivel")
+	var pontos := get_tree().get_nodes_in_group("interagivel").filter(
+		func(p): return not p.is_in_group("esconderijo"))
 	if not pontos.is_empty() and randf() < 0.6:
 		return celula_de(pontos.pick_random().global_position)
 	return sortear_celula()

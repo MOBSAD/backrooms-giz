@@ -9,7 +9,7 @@ static var distracoes: int = 0
 # Para onde você costuma virar: -1 esquerda, 0 frente, 1 direita
 static var viradas: Dictionary = {-1: 0, 0: 0, 1: 0}
 # Como você já escapou dela
-static var fugas: Dictionary = {"correndo": 0, "agachado": 0, "longe": 0}
+static var fugas: Dictionary = {"correndo": 0, "agachado": 0, "longe": 0, "armario": 0}
 
 
 static func zerar() -> void:
@@ -19,7 +19,7 @@ static func zerar() -> void:
 	riscos = 0
 	distracoes = 0
 	viradas = {-1: 0, 0: 0, 1: 0}
-	fugas = {"correndo": 0, "agachado": 0, "longe": 0}
+	fugas = {"correndo": 0, "agachado": 0, "longe": 0, "armario": 0}
 
 
 static func observar(delta: float, correndo: bool, rapidez: float) -> void:
@@ -47,6 +47,11 @@ static func chance_de_cair() -> float:
 	return maxf(0.25, 1.0 - distracoes * 0.2)
 
 
+# Cada fuga num armário faz ela conferir mais os próximos
+static func chance_armario() -> float:
+	return minf(0.6, 0.1 + fugas["armario"] * 0.15)
+
+
 static func anotar_virada(antes: Vector2i, agora: Vector2i) -> void:
 	if agora == antes:
 		viradas[0] += 1
@@ -66,11 +71,13 @@ static func virada_favorita() -> int:
 
 # De 0 a 1: cresce com as fases e a cada vez que você escapa
 static func raiva(fase: int) -> float:
-	var escapes: int = fugas["correndo"] + fugas["agachado"] + fugas["longe"]
+	var escapes: int = fugas["correndo"] + fugas["agachado"] + fugas["longe"] + fugas["armario"]
 	return clampf((fase - 2) * 0.08 + escapes * 0.12, 0.0, 1.0)
 
 
 static func o_que_aprendeu() -> String:
+	if fugas["armario"] >= 2:
+		return "Ela aprendeu a olhar dentro dos armários."
 	if fugas["agachado"] >= 2:
 		return "Ela aprendeu a procurar embaixo."
 	if virada_favorita() != 0:

@@ -28,7 +28,7 @@ func _ready() -> void:
 
 func pode_jogar() -> bool:
 	return (
-		giz == null and not main.terminou and player.is_physics_processing()
+		giz == null and player.esconderijo == null and not main.terminou and player.is_physics_processing()
 		and inventario.mao == inventario.GIZ and inventario.giz > 0
 	)
 

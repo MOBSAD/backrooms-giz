@@ -23,6 +23,8 @@ func pode() -> bool:
 
 
 func alternar() -> void:
+	if player.esconderijo:
+		return
 	if preso:
 		soltar()
 	elif mirando:
@@ -53,7 +55,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if main.terminou or not player.is_physics_processing():
+	if main.terminou or player.esconderijo or not player.is_physics_processing():
 		soltar()
 		mirando = null
 		return

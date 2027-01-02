@@ -86,6 +86,7 @@ var tempo_mensagem: float = 0.0
 var mods: Dictionary
 var piscada: CanvasLayer
 var relogio_piscada: Timer
+var celulas_com_armario: Array[Vector2i] = []
 var interacao: Node
 var arremesso: Node
 var sistemas: Node
@@ -117,6 +118,7 @@ func _ready() -> void:
 	criar_giz()
 	criar_saida()
 	Decoracao.espalhar(self)
+	preload("res://scripts/esconderijo.gd").espalhar(self)
 	preload("res://scripts/cenario.gd").espalhar(self)
 	preload("res://scripts/posteres.gd").espalhar(self)
 	criar_piscada()

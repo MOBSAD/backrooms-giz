@@ -49,6 +49,15 @@ A partir da fase 2, uma criatura passa a caçar o jogador.
 Agachar reduz o som dos passos e dificulta a sua detecção. Mover ou esbarrar em
 móveis faz barulho e pode chamar a criatura.
 
+### Armários
+
+Segure **Interagir** na frente de um armário para se esconder e toque de novo para sair.
+
+- Se ela vir você entrando, vai direto até ele.
+- Falar no microfone ou entrar sem fôlego chama a atenção dela.
+- Depois de uns 20 segundos o ar começa a faltar.
+- Cada fuga assim faz ela conferir mais os próximos armários.
+
 ### Microfone
 
 O microfone vem ligado por padrão e ajusta automaticamente o ruído do ambiente.

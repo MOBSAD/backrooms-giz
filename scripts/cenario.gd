@@ -70,7 +70,7 @@ static func espalhar(main: Node3D) -> void:
 			var tubo := _peca(teto, tubo_teto, Vector3.ZERO, FERRUGEM)
 			tubo.rotation.z = PI / 2.0
 
-		if celula == main.inicio or celula == main.saida_celula or randf() > 0.45:
+		if celula in main.celulas_com_armario or celula == main.inicio or celula == main.saida_celula or randf() > 0.45:
 			continue
 		var canto: Vector3 = cantos.pick_random()
 		var para_dentro := (centro - canto).normalized()

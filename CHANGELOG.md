@@ -2,6 +2,8 @@
 
 ## Não lançado
 
+- Armários para se esconder, com visão pela fresta e ar limitado
+- A criatura confere armários quando vê, ouve ou desconfia, e aprende com as suas fugas
 - Opção de qualidade: Baixa, Média ou Alta
 - Desempenho: fases abrem mais rápido, com móveis e criatura reaproveitados
 - Desempenho: as paredes mudam uma por vez, sem travar o quadro
