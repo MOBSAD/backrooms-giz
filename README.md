@@ -7,7 +7,7 @@ Cada fase é um labirinto diferente. Explore os corredores, reúna os fusíveis
 espalhados pelo mapa e leve-os ao painel da saída antes que a criatura te
 encontre.
 
-> Versão atual: **0.22.0**. Veja o histórico completo no [CHANGELOG](CHANGELOG.md).
+> Versão atual: **0.23.0**. Veja o histórico completo no [CHANGELOG](CHANGELOG.md).
 
 ## Como jogar
 

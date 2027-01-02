@@ -1,6 +1,6 @@
 # Mudanças
 
-## Não lançado
+## 0.23.0
 
 - Armários para se esconder, com visão pela fresta e ar limitado
 - A criatura confere armários quando vê, ouve ou desconfia, e aprende com as suas fugas
