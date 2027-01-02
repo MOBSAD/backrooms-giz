@@ -2,6 +2,16 @@ extends CanvasLayer
 # Autoload "Config": guarda as opções, limita os quadros e mostra o contador de FPS
 
 const ARQUIVO := "user://config.cfg"
+# "lampadas": quantas ficam ligadas. "luz_inicio" e "luz_sumir": onde começam a
+# sumir e em quantos metros. "objetos": até onde os móveis aparecem.
+const PERFIS := [
+	{"nome": "Baixa", "escala": 0.6, "lampadas": 6, "luz_inicio": 12.0, "luz_sumir": 7.0,
+		"objetos": 26.0, "portal": Vector2i(192, 288), "portal_intervalo": 3},
+	{"nome": "Média", "escala": 0.8, "lampadas": 9, "luz_inicio": 15.0, "luz_sumir": 9.0,
+		"objetos": 34.0, "portal": Vector2i(288, 432), "portal_intervalo": 2},
+	{"nome": "Alta", "escala": 1.0, "lampadas": 12, "luz_inicio": 18.0, "luz_sumir": 10.0,
+		"objetos": 40.0, "portal": Vector2i(384, 576), "portal_intervalo": 2},
+]
 const FPS_MAXIMO := 120
 const VERSAO_CONFIG := 3 # aumente quando um padrão antigo precisar ser trocado
 
@@ -11,6 +21,7 @@ var mostrar_fps: bool = true
 var vsync: bool = false
 var volume: float = 1.0 # volume geral do jogo, de 0 a 1
 var escala_3d: float = 0.8 if OS.has_feature("mobile") else 1.0
+var qualidade: int = 1 if OS.has_feature("mobile") else 2 # posição em PERFIS
 var modo_leve: bool = false # renderizador Compatibility, só no PC
 var usar_microfone: bool = true # a criatura ouve você
 var sensibilidade_microfone: float = 0.5
@@ -36,6 +47,7 @@ func _ready() -> void:
 		vsync = config.get_value("video", "vsync", vsync)
 		volume = config.get_value("audio", "volume", volume)
 		escala_3d = config.get_value("video", "escala_3d", escala_3d)
+		qualidade = clampi(config.get_value("video", "qualidade", qualidade), 0, PERFIS.size() - 1)
 		modo_leve = config.get_value("video", "modo_leve", modo_leve)
 		usar_microfone = config.get_value("audio", "usar_microfone", usar_microfone)
 		sensibilidade_microfone = config.get_value("audio", "sensibilidade_microfone", sensibilidade_microfone)
@@ -88,6 +100,19 @@ func aplicar() -> void:
 	)
 
 
+func perfil() -> Dictionary:
+	return PERFIS[qualidade]
+
+
+# A resolução 3D acompanha a qualidade, mas ainda pode ser ajustada depois
+func mudar_qualidade(nova: int) -> void:
+	qualidade = nova
+	escala_3d = perfil()["escala"]
+	aplicar()
+	salvar()
+	get_tree().call_group("main", "aplicar_qualidade")
+
+
 func posicionar_contador() -> void:
 	var margem := margens()
 	contador.offset_right = -margem.size.x
@@ -119,6 +144,7 @@ func salvar() -> void:
 	config.set_value("video", "vsync", vsync)
 	config.set_value("audio", "volume", volume)
 	config.set_value("video", "escala_3d", escala_3d)
+	config.set_value("video", "qualidade", qualidade)
 	config.set_value("video", "modo_leve", modo_leve)
 	config.set_value("audio", "usar_microfone", usar_microfone)
 	config.set_value("audio", "sensibilidade_microfone", sensibilidade_microfone)
@@ -183,11 +209,21 @@ func criar_opcoes(pai: Node, ao_mudar_sensi: Callable = Callable()) -> void:
 		salvar())
 
 	var texto_escala := _texto(graficos, "Resolução 3D: %d%%" % roundi(escala_3d * 100.0))
-	_barra(graficos, 0.5, 1.0, 0.05, escala_3d, func(valor: float):
+	var barra_escala := _barra(graficos, 0.5, 1.0, 0.05, escala_3d, func(valor: float):
 		escala_3d = valor
 		texto_escala.text = "Resolução 3D: %d%%" % roundi(valor * 100.0)
 		aplicar()
 		salvar())
+
+	var botao_qualidade := Button.new()
+	botao_qualidade.text = "Qualidade: " + perfil()["nome"]
+	botao_qualidade.custom_minimum_size = Vector2(320, 48)
+	botao_qualidade.pressed.connect(func():
+		mudar_qualidade((qualidade + 1) % PERFIS.size())
+		botao_qualidade.text = "Qualidade: " + perfil()["nome"]
+		barra_escala.value = escala_3d)
+	graficos.add_child(botao_qualidade)
+	graficos.move_child(botao_qualidade, 0)
 
 	if pode_modo_leve():
 		var leve := CheckButton.new()
@@ -267,7 +303,7 @@ func _texto(pai: Node, texto: String) -> Label:
 	return rotulo
 
 
-func _barra(pai: Node, minimo: float, maximo: float, passo: float, valor: float, acao: Callable) -> void:
+func _barra(pai: Node, minimo: float, maximo: float, passo: float, valor: float, acao: Callable) -> HSlider:
 	var barra := HSlider.new()
 	barra.min_value = minimo
 	barra.max_value = maximo
@@ -276,3 +312,4 @@ func _barra(pai: Node, minimo: float, maximo: float, passo: float, valor: float,
 	barra.custom_minimum_size = Vector2(320, 28)
 	barra.value_changed.connect(acao)
 	pai.add_child(barra)
+	return barra

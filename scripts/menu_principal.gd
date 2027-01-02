@@ -44,6 +44,24 @@ func _ready() -> void:
 	Config.criar_opcoes(opcoes)
 	_botao(opcoes, "Voltar", mostrar_opcoes.bind(false))
 	opcoes.hide()
+	preparar()
+
+
+# Adianta aqui, um por quadro, o que travaria a primeira fase com a criatura.
+# Se o jogador sair antes, o que faltar é feito na hora.
+func preparar() -> void:
+	var sons := preload("res://scripts/criatura_sons.gd")
+	var tensao := preload("res://scripts/sons_tensao.gd")
+	var tarefas: Array[Callable] = [
+		sons.grito, sons.estalos, sons.lamento, sons.risada, sons.batida,
+		tensao.batimento, tensao.susto, func():
+			var corpo := preload("res://scripts/criatura_corpo.gd").new()
+			add_child(corpo)
+			corpo.queue_free(),
+	]
+	for tarefa in tarefas:
+		await get_tree().process_frame
+		tarefa.call()
 
 
 # O personagem à esquerda dos botões

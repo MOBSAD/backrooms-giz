@@ -576,11 +576,20 @@ func criar_luzes() -> void:
 		luz.omni_range = tamanho_celula * 1.3
 		luz.shadow_enabled = false
 		luz.distance_fade_enabled = true
-		luz.distance_fade_begin = 18.0
-		luz.distance_fade_length = 10.0
 		# Lâmpadas distantes se apagam aos poucos e não custam nada
 		add_child(luz)
 		lampadas.append(luz)
+	aplicar_qualidade()
+
+
+# Chamada também quando a opção muda no meio da fase
+func aplicar_qualidade() -> void:
+	var perfil: Dictionary = Config.perfil()
+	for luz in lampadas:
+		luz.distance_fade_begin = perfil["luz_inicio"]
+		luz.distance_fade_length = perfil["luz_sumir"]
+	get_tree().set_group("moveis_visuais", "visibility_range_end", perfil["objetos"])
+	tempo_culling_luzes = 1.0 # refaz a escolha das lâmpadas já
 
 
 func atualizar_luzes_proximas() -> void:
@@ -592,11 +601,12 @@ func atualizar_luzes_proximas() -> void:
 		var distancia := camera.global_position.distance_squared_to(luz.global_position)
 		proximas.append({"luz": luz, "distancia": distancia})
 	proximas.sort_custom(func(a: Dictionary, b: Dictionary): return a["distancia"] < b["distancia"])
+	var perfil: Dictionary = Config.perfil()
+	var alcance: float = perfil["luz_inicio"] + perfil["luz_sumir"] # daí em diante já sumiu
 	for i in proximas.size():
-		var luz: OmniLight3D = proximas[i]["luz"]
-		var ativa: bool = i < 12 and float(proximas[i]["distancia"]) < 42.0 * 42.0
-		# Preserva visibilidade para áudio e lógica de gameplay.
-		luz.light_cull_mask = 0xFFFFFFFF if ativa else 0
+		proximas[i]["luz"].aproximar(
+			i < perfil["lampadas"] and float(proximas[i]["distancia"]) < alcance * alcance
+		)
 
 
 func posicionar_jogador() -> void:

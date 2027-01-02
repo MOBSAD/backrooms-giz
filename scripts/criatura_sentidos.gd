@@ -100,8 +100,8 @@ func ve_jogador(cacando: bool, emboscada: bool) -> bool:
 	var alcance := VISAO_CACANDO if cacando else VISAO
 	if emboscada:
 		alcance = VISAO_EMBOSCADA
-	var lampada := eu.get_tree().get_first_node_in_group("lampadas") as Node3D
-	if lampada and not lampada.visible:
+	var lampada := eu.get_tree().get_first_node_in_group("lampadas")
+	if lampada and not lampada.acesa:
 		alcance *= 0.5 # no apagão ela enxerga menos
 
 	if player.agachado:

@@ -1,5 +1,13 @@
 # Mudanças
 
+## Não lançado
+
+- Opção de qualidade: Baixa, Média ou Alta
+- Desempenho: fases abrem mais rápido, com móveis e criatura reaproveitados
+- Desempenho: as paredes mudam uma por vez, sem travar o quadro
+- Desempenho: lâmpadas distantes são desligadas
+- Desempenho: o portal atualiza menos quando está longe
+
 ## 0.22.0
 
 - Celular: novo layout dos controles, com joystick fixo

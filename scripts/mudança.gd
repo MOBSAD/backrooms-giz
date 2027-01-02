@@ -40,7 +40,7 @@ func _ao_acabar_intervalo() -> void:
 		intervalo.start(duracao_aviso)
 		return
 
-	mudar()
+	await mudar()
 	if main.fase >= fase_minima_apagao and randf() < chance_apagao + main.mods["chance_apagao"]:
 		await apagao()
 	agendar()
@@ -109,13 +109,17 @@ func avisar_mudanca() -> void:
 
 func mudar() -> void:
 	envelhecer_marcas()
-	var camera := get_viewport().get_camera_3d()
 	var mudou := false
 
 	# Cada fusível coletado deixa o lugar mais agitado
 	for i in range(trocas_base + main.fusiveis_coletados):
-		if trocar_parede(camera):
+		if trocar_parede(get_viewport().get_camera_3d()):
 			mudou = true
+			# A rota antiga da criatura pode atravessar a parede nova
+			for criatura in get_tree().get_nodes_in_group("criatura"):
+				criatura.rota.clear()
+		# Uma troca por vez, para não travar o quadro
+		await get_tree().create_timer(0.05, false).timeout
 
 	if mudou and som.stream:
 		som.play()
@@ -124,13 +128,16 @@ func mudar() -> void:
 
 # Abre uma parede e a leva para outra passagem
 func trocar_parede(camera: Camera3D, no_escuro: bool = false) -> bool:
-	var fechadas: Array = main.paredes.keys().filter(
+	# Em ordem sorteada, a primeira que serve: não precisa conferir todas
+	var fechadas: Array = main.paredes.keys()
+	fechadas.shuffle()
+	var escolha := fechadas.find_custom(
 		func(c): return not visivel(camera, c, no_escuro) and not travada(main.paredes[c])
 	)
-	if fechadas.is_empty():
+	if escolha == -1:
 		return false
 
-	var antiga: Vector3i = fechadas.pick_random()
+	var antiga: Vector3i = fechadas[escolha]
 	ligar(antiga, true)
 
 	var candidatas := passagens_abertas()

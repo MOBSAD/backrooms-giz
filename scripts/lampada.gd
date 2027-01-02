@@ -1,5 +1,8 @@
 extends OmniLight3D
 
+var acesa: bool = true # falso só no apagão
+var perto: bool = true # longe ela é desligada, mas continua "acesa" para o jogo
+
 @onready var zumbido: AudioStreamPlayer3D = $Zumbido
 
 
@@ -15,8 +18,8 @@ func _ready() -> void:
 
 func atualizar_zumbido() -> void:
 	var camera := get_viewport().get_camera_3d()
-	var perto := camera != null and global_position.distance_to(camera.global_position) < 12.0
-	zumbido.stream_paused = not (visible and perto) # o silêncio faz parte do susto
+	var audivel := camera != null and global_position.distance_to(camera.global_position) < 12.0
+	zumbido.stream_paused = not (acesa and audivel) # o silêncio faz parte do susto
 
 
 func piscar(duracao: float = 3.0) -> void:
@@ -31,6 +34,13 @@ func piscar(duracao: float = 3.0) -> void:
 
 	light_energy = energia
 
-func ligar(acesa: bool) -> void:
-	visible = acesa
+func ligar(ligada: bool) -> void:
+	acesa = ligada
+	visible = acesa and perto
 	atualizar_zumbido()
+
+
+# Invisível, a luz não custa nada para a placa de vídeo
+func aproximar(esta_perto: bool) -> void:
+	perto = esta_perto
+	visible = acesa and perto

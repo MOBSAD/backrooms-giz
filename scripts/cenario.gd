@@ -39,13 +39,22 @@ const TEMAS := [
 	["estante", "estante", "arquivo", "caixas"], # arquivo
 ]
 
+# Os que têm partes sorteadas ganham alguns modelos diferentes
+const VARIACOES := {"estante": 4, "entulho": 4, "cristal": 4}
+
 static var cache: Dictionary = {}
+static var modelos: Dictionary = {} # cada móvel é montado uma vez: [malha, forma da colisão]
 static var material_unico: StandardMaterial3D
 
 
 static func espalhar(main: Node3D) -> void:
-	cache.clear()
 	var lista: Array = TEMAS[main.ultimo_tema % TEMAS.size()]
+	var tubo_teto := CylinderMesh.new()
+	tubo_teto.bottom_radius = 0.09
+	tubo_teto.top_radius = 0.09
+	tubo_teto.height = main.tamanho_celula * 0.6
+	tubo_teto.radial_segments = 10
+	tubo_teto.rings = 0
 	var escala := 0.75 if main.tamanho_celula < 3.5 else 1.0
 	for celula in main.passagens:
 		var centro := Vector3.ZERO
@@ -58,7 +67,7 @@ static func espalhar(main: Node3D) -> void:
 		if main.ultimo_tema in [1, 5, 11] and randf() < 0.35:
 			var teto := _objeto(main, centro + Vector3(0, main.altura_parede - 0.18, 0))
 			teto.rotation.y = 0.0 if randf() < 0.5 else PI / 2.0
-			var tubo := _cil(teto, 0.09, main.tamanho_celula * 0.6, Vector3.ZERO, FERRUGEM)
+			var tubo := _peca(teto, tubo_teto, Vector3.ZERO, FERRUGEM)
 			tubo.rotation.z = PI / 2.0
 
 		if celula == main.inicio or celula == main.saida_celula or randf() > 0.45:
@@ -79,6 +88,51 @@ static func _objeto(main: Node3D, posicao: Vector3) -> Node3D:
 
 
 static func _montar(o: Node3D, nome: String, teto: float) -> void:
+	var chave := "%s%d" % [nome, randi() % int(VARIACOES.get(nome, 1))]
+	if nome == "cano": # vai até o teto, que muda a cada fase
+		chave += "_%.3f" % teto
+	if not modelos.has(chave):
+		var molde := Node3D.new()
+		var medida := _construir(molde, nome, teto)
+		var forma_nova: BoxShape3D = null
+		if medida != Vector3.ZERO:
+			forma_nova = BoxShape3D.new()
+			forma_nova.size = medida
+		modelos[chave] = [_fundir(molde), forma_nova]
+		molde.free()
+
+	var unica := MeshInstance3D.new()
+	unica.mesh = modelos[chave][0]
+	_limitar_distancia(unica)
+	o.add_child(unica)
+
+	var solido: BoxShape3D = modelos[chave][1]
+	if solido == null:
+		return
+	var corpo := RigidBody3D.new()
+	corpo.freeze = true
+	corpo.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	corpo.collision_layer = CAMADA
+	corpo.set_meta("nome", nome)
+	if nome != "cano": # cano é preso na parede
+		corpo.set_meta("material", FEITO_DE.get(nome, "metal"))
+	# Ao soltar, o móvel precisa pousar no piso e parar nas paredes.
+	corpo.collision_mask = 1
+	var forma := CollisionShape3D.new()
+	forma.shape = solido
+	forma.position.y = solido.size.y / 2.0
+	corpo.add_child(forma)
+	o.add_child(corpo)
+
+
+# Longe, a neblina já esconde; o quanto depende da qualidade
+static func _limitar_distancia(visual: MeshInstance3D) -> void:
+	visual.visibility_range_end = Config.perfil()["objetos"]
+	visual.add_to_group("moveis_visuais")
+
+
+# Monta as peças soltas e devolve o tamanho da colisão (zero = sem colisão)
+static func _construir(o: Node3D, nome: String, teto: float) -> Vector3:
 	var solido := Vector3(0.7, 1.0, 0.6)
 	match nome:
 		"mesa", "carteira":
@@ -181,29 +235,11 @@ static func _montar(o: Node3D, nome: String, teto: float) -> void:
 			_cil(o, 0.1, 0.6, Vector3(-0.2, 1.5, 0), METAL)
 			solido = Vector3(0.9, 1.3, 0.6)
 
-	_fundir(o)
-	if solido == Vector3.ZERO:
-		return
-	var corpo := RigidBody3D.new()
-	corpo.freeze = true
-	corpo.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
-	corpo.collision_layer = CAMADA
-	corpo.set_meta("nome", nome)
-	if nome != "cano": # cano é preso na parede
-		corpo.set_meta("material", FEITO_DE.get(nome, "metal"))
-	# Ao soltar, o móvel precisa pousar no piso e parar nas paredes.
-	corpo.collision_mask = 1
-	var forma := CollisionShape3D.new()
-	var caixa := BoxShape3D.new()
-	caixa.size = solido
-	forma.shape = caixa
-	forma.position.y = solido.y / 2.0
-	corpo.add_child(forma)
-	o.add_child(corpo)
+	return solido
 
 
 # Junta as peças numa malha só: cada objeto vira um único desenho
-static func _fundir(o: Node3D) -> void:
+static func _fundir(o: Node3D) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normais := PackedVector3Array()
 	var cores := PackedColorArray()
@@ -214,20 +250,20 @@ static func _fundir(o: Node3D) -> void:
 		if v == null:
 			continue
 		var dados: Array = (v.mesh as PrimitiveMesh).get_mesh_arrays()
+		var pontos: PackedVector3Array = dados[Mesh.ARRAY_VERTEX]
+		var direcoes: PackedVector3Array = dados[Mesh.ARRAY_NORMAL]
 		var cor: Color = (v.material_override as StandardMaterial3D).albedo_color
 		var t := v.transform
 		var inicio := vertices.size()
-		for i in dados[Mesh.ARRAY_VERTEX].size():
-			vertices.append(t * dados[Mesh.ARRAY_VERTEX][i])
-			normais.append((t.basis * dados[Mesh.ARRAY_NORMAL][i]).normalized())
+		for i in pontos.size():
+			vertices.append(t * pontos[i])
+			normais.append((t.basis * direcoes[i]).normalized())
 			cores.append(cor)
 		for i in dados[Mesh.ARRAY_INDEX]:
 			indices.append(inicio + i)
 		o.remove_child(v)
 		v.free()
 
-	if vertices.is_empty():
-		return
 	if material_unico == null:
 		material_unico = StandardMaterial3D.new()
 		material_unico.vertex_color_use_as_albedo = true
@@ -244,10 +280,7 @@ static func _fundir(o: Node3D) -> void:
 	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	malha.surface_set_material(0, material_unico)
 
-	var unica := MeshInstance3D.new()
-	unica.mesh = malha
-	unica.visibility_range_end = 40.0 # longe, a neblina já esconde
-	o.add_child(unica)
+	return malha
 
 
 static func _peca(pai: Node3D, malha: PrimitiveMesh, posicao: Vector3, cor: Color) -> MeshInstance3D:
@@ -260,7 +293,7 @@ static func _peca(pai: Node3D, malha: PrimitiveMesh, posicao: Vector3, cor: Colo
 	v.mesh = malha
 	v.material_override = cache[cor]
 	v.position = posicao
-	v.visibility_range_end = 40.0 # longe, a neblina já esconde
+	_limitar_distancia(v)
 	pai.add_child(v)
 	return v
 

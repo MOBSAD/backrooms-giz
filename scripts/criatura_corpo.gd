@@ -31,7 +31,10 @@ void fragment() {
 }
 """
 
-var material := ShaderMaterial.new()
+static var material: ShaderMaterial
+static var malhas: Array[ArrayMesh] = [] # a forma nunca muda: só a primeira criatura é calculada
+
+var juntas_feitas: int = 0
 var tronco: Node3D
 var pescoco: Node3D
 var mandibula: Node3D
@@ -51,9 +54,11 @@ var agacho: float = 0.0
 
 
 func _ready() -> void:
-	var shader := Shader.new()
-	shader.code = SHADER
-	material.shader = shader
+	if material == null:
+		var shader := Shader.new()
+		shader.code = SHADER
+		material = ShaderMaterial.new()
+		material.shader = shader
 	criar_tronco()
 	criar_cabeca()
 	for lado in [-1.0, 1.0]:
@@ -192,6 +197,19 @@ func bola(centro: Vector3, raios: Vector3, cor: Color, giro := Vector3.ZERO) -> 
 
 
 func junta(pai: Node3D, posicao: Vector3, partes: Array) -> Node3D:
+	if juntas_feitas == malhas.size():
+		malhas.append(fundir(partes))
+	var no := Node3D.new()
+	no.position = posicao
+	var visual := MeshInstance3D.new()
+	visual.mesh = malhas[juntas_feitas]
+	juntas_feitas += 1
+	no.add_child(visual)
+	pai.add_child(no)
+	return no
+
+
+func fundir(partes: Array) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normais := PackedVector3Array()
 	var cores := PackedColorArray()
@@ -218,14 +236,7 @@ func junta(pai: Node3D, posicao: Vector3, partes: Array) -> Node3D:
 	var malha := ArrayMesh.new()
 	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	malha.surface_set_material(0, material)
-
-	var no := Node3D.new()
-	no.position = posicao
-	var visual := MeshInstance3D.new()
-	visual.mesh = malha
-	no.add_child(visual)
-	pai.add_child(no)
-	return no
+	return malha
 
 
 # ---------- animação ----------

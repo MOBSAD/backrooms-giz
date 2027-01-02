@@ -3,8 +3,8 @@ extends Node3D
 # Portal de mão única: mostra o destino e fica inativo depois da travessia.
 const LARGURA := 1.26
 const ALTURA := 2.3
-const RESOLUCAO := Vector2i(384, 576)
 const VISTA_PERTO := 4.0 # colado no portal, sempre atualiza
+const VISTA_MEDIA := 8.0 # daí em diante, atualiza menos vezes
 const VISTA_LONGE := 20.0
 
 var destino: Vector3
@@ -14,6 +14,7 @@ var abertura: MeshInstance3D
 var viewport_portal: SubViewport
 var camera_portal: Camera3D
 var tempo: float = 0.0
+var quadro: int = 0
 
 static var batente: StandardMaterial3D
 static var material_inativo: StandardMaterial3D
@@ -47,7 +48,7 @@ func _ready() -> void:
 func criar_abertura() -> void:
 	viewport_portal = SubViewport.new()
 	viewport_portal.name = "VistaDestino"
-	viewport_portal.size = RESOLUCAO
+	viewport_portal.size = Config.perfil()["portal"]
 	viewport_portal.world_3d = get_world_3d()
 	viewport_portal.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(viewport_portal)
@@ -102,10 +103,14 @@ func _process(delta: float) -> void:
 		fragmentos[i].position = Vector3(cos(angulo), 1.2 + sin(angulo), sin(angulo * 3.0) * 0.35)
 		fragmentos[i].rotate_y(delta * 3.0)
 
-	# Só desenha o destino quando dá para ver o portal
-	viewport_portal.render_target_update_mode = (
-		SubViewport.UPDATE_ALWAYS if a_vista() else SubViewport.UPDATE_DISABLED
-	)
+	# Só desenha o destino quando dá para ver o portal, e de longe em quadros alternados
+	quadro += 1
+	var longe := camera_jogador.global_position.distance_to(global_position) > VISTA_MEDIA
+	var intervalo: int = Config.perfil()["portal_intervalo"] if longe else 1
+	if quadro % intervalo == 0:
+		viewport_portal.render_target_update_mode = (
+			SubViewport.UPDATE_ONCE if a_vista() else SubViewport.UPDATE_DISABLED
+		)
 
 	# Reaplica a posição e a rotação do olhar através do portal.
 	var destino_transform := Transform3D(global_basis, destino)

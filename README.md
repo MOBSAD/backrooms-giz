@@ -92,7 +92,7 @@ partida, as mesmas opções podem ser abertas pelo menu de pausa.
 
 As opções são separadas em categorias:
 
-- **Gráficos:** limite de FPS, resolução 3D, FPS visível, VSync e modo leve no PC;
+- **Gráficos:** qualidade (Baixa, Média ou Alta), limite de FPS, resolução 3D, FPS visível, VSync e modo leve no PC;
 - **Áudio:** volume geral e configuração do microfone;
 - **Jogabilidade:** sensibilidade do mouse e do toque. No celular, **Editar controles
   na tela** permite mover e redimensionar cada peça do HUD.
