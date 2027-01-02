@@ -1,6 +1,6 @@
 # Mudanças
 
-## Não lançado
+## 0.22.0
 
 - Celular: novo layout dos controles, com joystick fixo
 - Celular: editor para mover e redimensionar o HUD e mudar a opacidade dos botões
